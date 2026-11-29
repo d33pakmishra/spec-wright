@@ -1,0 +1,156 @@
+{
+  "$defs": {
+    "SourceRef": {
+      "additionalProperties": false,
+      "description": "Pointer to supporting evidence. ``quote`` is snapped to the real source span (§0A.6).",
+      "properties": {
+        "artifact_id": {
+          "description": "Stable id, e.g. \"confluence:12345\" or \"file:docs/prd.md\"",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "artifact_version": {
+          "description": "Confluence version number or content hash",
+          "title": "Artifact Version",
+          "type": "string"
+        },
+        "element_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Diagram node/edge id, OpenAPI operationId or table cell",
+          "title": "Element Id"
+        },
+        "quote": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Supporting text",
+          "title": "Quote"
+        },
+        "section_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Heading-path slug",
+          "title": "Section Id"
+        },
+        "span": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Char offsets in the normalised text, [start, end)",
+          "title": "Span"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "artifact_version"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "acceptance_criteria": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Acceptance Criteria",
+      "type": "array"
+    },
+    "fingerprint": {
+      "default": "",
+      "title": "Fingerprint",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "priority": {
+      "anyOf": [
+        {
+          "enum": [
+            "P1",
+            "P2",
+            "P3"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Priority"
+    },
+    "source_refs": {
+      "items": {
+        "$ref": "#/$defs/SourceRef"
+      },
+      "minItems": 1,
+      "title": "Source Refs",
+      "type": "array"
+    },
+    "statement": {
+      "minLength": 1,
+      "title": "Statement",
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "functional",
+        "nonfunctional",
+        "business_rule",
+        "constraint"
+      ],
+      "title": "Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "statement",
+    "type",
+    "source_refs"
+  ],
+  "title": "Requirement",
+  "type": "object"
+}

@@ -1,0 +1,17 @@
+# requirements.yaml
+# TEMPLATE. Owner-authored. Agents must NOT fabricate gold labels (AGENTS.md); drafts must keep
+# `draft: true` until the owner has verified them. Items with `draft: true` are excluded from all
+# reported metrics. `split` must match bench/gold/split.yaml (dev: cart, coupons, returns;
+# test: payments, order-management, checkout). Test-split gold is written without looking at
+# pipeline output.
+#
+# Item shape (one example, commented out):
+#   - id: GOLD-REQ-cart-001
+#     feature: cart
+#     split: dev
+#     draft: true
+#     statement: "..."
+#     source_artifact: "file:bench/corpus/v1/files/md/cart.md"
+#     source_quote: "verbatim text from the source"
+version: 1
+items: []

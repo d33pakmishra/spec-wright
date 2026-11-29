@@ -1,0 +1,18 @@
+# maintenance.yaml
+# TEMPLATE. Owner-authored. Agents must NOT fabricate gold labels (AGENTS.md); drafts must keep
+# `draft: true` until the owner has verified them. Items with `draft: true` are excluded from all
+# reported metrics. `split` must match bench/gold/split.yaml (dev: cart, coupons, returns;
+# test: payments, order-management, checkout). Test-split gold is written without looking at
+# pipeline output.
+#
+# Item shape (one example, commented out):
+#   - id: GOLD-MAINT-001
+#     feature: payments
+#     split: test
+#     draft: true
+#     scenario: v2/cod-limit-change
+#     delta_kind: behavioral
+#     expected_action: UPDATE
+#     impacted_test_ids: ["TC-COND-payments-004-BVA-max+1"]
+version: 1
+items: []

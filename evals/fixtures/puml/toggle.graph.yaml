@@ -1,0 +1,6 @@
+# NB: YAML 1.1 reads bare Off/On/Yes/No as booleans: always quote state names.
+nodes: ["[*]", "Off", "On"]
+edges:
+  - ["[*]", "Off", ""]
+  - ["Off", "On", press]
+  - ["On", "Off", press]

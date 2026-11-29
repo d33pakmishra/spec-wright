@@ -1,0 +1,127 @@
+{
+  "$defs": {
+    "RunOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "dry_run": {
+          "default": false,
+          "title": "Dry Run",
+          "type": "boolean"
+        },
+        "formats": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Formats",
+          "type": "array"
+        },
+        "include_existing_suite": {
+          "default": true,
+          "title": "Include Existing Suite",
+          "type": "boolean"
+        },
+        "max_cases": {
+          "default": 60,
+          "minimum": 1,
+          "title": "Max Cases",
+          "type": "integer"
+        },
+        "require_approval": {
+          "default": true,
+          "title": "Require Approval",
+          "type": "boolean"
+        },
+        "techniques": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "EP",
+                  "BVA",
+                  "decision_table",
+                  "state_transition",
+                  "pairwise",
+                  "error_guessing",
+                  "use_case"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Techniques"
+        }
+      },
+      "title": "RunOptions",
+      "type": "object"
+    },
+    "Scope": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Artifact Ids",
+          "type": "array"
+        },
+        "features": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Features",
+          "type": "array"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query"
+        },
+        "requirement_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Requirement Ids",
+          "type": "array"
+        }
+      },
+      "title": "Scope",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "options": {
+      "$ref": "#/$defs/RunOptions"
+    },
+    "scope": {
+      "$ref": "#/$defs/Scope"
+    },
+    "workflow": {
+      "enum": [
+        "generate",
+        "sync",
+        "audit",
+        "ingest"
+      ],
+      "title": "Workflow",
+      "type": "string"
+    }
+  },
+  "required": [
+    "workflow"
+  ],
+  "title": "RunRequest",
+  "type": "object"
+}

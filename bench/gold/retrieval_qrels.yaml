@@ -1,0 +1,4 @@
+# retrieval_qrels.yaml
+# TEMPLATE (deferred, REVIEW.md #7): retrieval is only used for dedup / impact fallback / audit.
+version: 1
+items: []

@@ -1,0 +1,7 @@
+nodes: ["[*]", Locked, Unlocked]
+edges:
+  - ["[*]", Locked, ""]
+  - [Locked, Unlocked, coin]
+  - [Unlocked, Locked, push]
+  - [Locked, Locked, push]
+  - [Unlocked, Unlocked, coin]

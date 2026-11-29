@@ -1,0 +1,4 @@
+@startuml
+!include /etc/passwd
+[*] --> A
+@enduml

@@ -1,0 +1,9 @@
+@startuml
+' synthetic smoke fixture
+[*] --> Idle
+Idle --> Warming : switch on
+Warming --> Lit : 2s elapsed
+Lit --> Idle : switch off
+Warming --> Idle : switch off
+Lit --> [*] : bulb blown
+@enduml

@@ -1,0 +1,67 @@
+name: ci
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  UV_PYTHON: "3.12"
+  # CI never calls a live model: a cache miss fails loudly (PLAN §0A.9)
+  SPECWRIGHT_LLM_CACHE_MODE: replay
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: {enable-cache: true}
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: {enable-cache: true}
+      - run: uv sync --locked
+      - name: Unit + integration tests (no network; schemas/ freshness is a test)
+        run: uv run pytest --cov --cov-report=term-missing:skip-covered
+      - name: Prompt immutability + gold validity
+        run: uv run python -m evals.gold_check
+
+  eval-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: {enable-cache: true}
+      - run: uv sync --locked
+      - name: Smoke eval (deterministic metrics gate the build)
+        run: |
+          uv run python -m evals.run --suite smoke | tee smoke.md
+          { echo '### eval-smoke'; cat smoke.md; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eval-smoke-results
+          path: evals/results/
+
+  bench-render:
+    # Proves the PlantUML render path really works: pinned jar (sha1-verified), SANDBOX profile.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "21"}
+      - uses: astral-sh/setup-uv@v6
+        with: {enable-cache: true}
+      - run: uv sync --locked
+      - run: make plantuml-jar
+      - run: uv run python bench/tools/render_puml.py bench/corpus --engine jar --check

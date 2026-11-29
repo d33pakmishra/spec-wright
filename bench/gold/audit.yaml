@@ -1,0 +1,4 @@
+# audit.yaml
+# TEMPLATE (Phase 4): seeded duplicates / stale / vague / gap answers for bench/corpus/v1/existing_tests.xlsx.
+version: 1
+items: []

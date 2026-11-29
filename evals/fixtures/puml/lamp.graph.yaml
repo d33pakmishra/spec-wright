@@ -1,0 +1,8 @@
+nodes: ["[*]", Idle, Warming, Lit]
+edges:
+  - ["[*]", Idle, ""]
+  - [Idle, Warming, switch on]
+  - [Warming, Lit, 2s elapsed]
+  - [Lit, Idle, switch off]
+  - [Warming, Idle, switch off]
+  - [Lit, "[*]", bulb blown]

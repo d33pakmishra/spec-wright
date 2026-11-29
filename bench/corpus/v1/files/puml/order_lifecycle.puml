@@ -1,0 +1,17 @@
+@startuml
+' DRAFT (agent-scaffolded seed, fictional ShopNova): owner must review and correct before it is used as gold.
+' Used in Phase 0 to exercise bench/tools/render_puml.py.
+!pragma layout smetana
+title ShopNova order lifecycle (draft)
+[*] --> Created
+Created --> Paid : payment captured
+Created --> Cancelled : buyer cancels
+Paid --> Packed : seller packs
+Paid --> Cancelled : buyer cancels in window
+Packed --> Shipped : courier pickup
+Shipped --> Delivered : delivery confirmed
+Delivered --> Returned : return completed
+Cancelled --> [*]
+Delivered --> [*]
+Returned --> [*]
+@enduml

@@ -1,0 +1,10 @@
+@startuml
+' synthetic smoke fixture
+state "Locked turnstile" as Locked
+state Unlocked
+[*] --> Locked
+Locked --> Unlocked : coin
+Unlocked --> Locked : push
+Locked --> Locked : push
+Unlocked --> Unlocked : coin
+@enduml

@@ -1,0 +1,67 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "after_hash": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "After Hash"
+    },
+    "artifact_id": {
+      "title": "Artifact Id",
+      "type": "string"
+    },
+    "before_hash": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Before Hash"
+    },
+    "diff": {
+      "default": "",
+      "title": "Diff",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "cosmetic",
+        "clarifying",
+        "behavioral",
+        "removal",
+        "new"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "section_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Section Id"
+    }
+  },
+  "required": [
+    "artifact_id",
+    "kind"
+  ],
+  "title": "DocDelta",
+  "type": "object"
+}

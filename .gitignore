@@ -1,0 +1,27 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+*.egg-info/
+
+# secrets: never commit (use .env.example as the template)
+.env
+.env.*
+!.env.example
+
+# runtime artifacts
+.specwright/
+out/
+evals/results/*
+!evals/results/.gitkeep
+.cache/*
+!.cache/llm/
+.cache/llm/*
+!.cache/llm/.gitkeep
+bench/.tools/
+*.jar

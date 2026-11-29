@@ -1,0 +1,49 @@
+{
+  "additionalProperties": false,
+  "description": "Who/what produced an object. ``model='imported'`` marks imported existing tests.",
+  "properties": {
+    "model": {
+      "title": "Model",
+      "type": "string"
+    },
+    "profile": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Profile"
+    },
+    "prompt_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Prompt Version"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "timestamp": {
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    }
+  },
+  "required": [
+    "run_id",
+    "model"
+  ],
+  "title": "Provenance",
+  "type": "object"
+}

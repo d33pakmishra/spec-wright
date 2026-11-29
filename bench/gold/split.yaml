@@ -1,0 +1,9 @@
+# FROZEN dev/test split by feature (PLAN §0A.1). Do not edit after prompt work begins.
+#  - Tune prompts only on `dev`.
+#  - `test` gold is hand-written by the owner without looking at pipeline output, never from agent drafts.
+#  - Every run touching `test` is logged in evals/test_split_log.jsonl (see evals/splits.py).
+#  - All v3 deltas belong to the test split.
+frozen: true
+dev: [cart, coupons, returns]
+test: [payments, order-management, checkout]
+v3_deltas: test

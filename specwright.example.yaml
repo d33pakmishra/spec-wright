@@ -1,0 +1,17 @@
+# Example project config (PLAN §7.5). Not read by anything yet: the pipeline arrives in Phase 1+.
+project: shopnova-demo
+sources:
+  - {type: folder, path: bench/corpus/v1/files, include: ["**/*.md", "**/*.puml", "**/*.yaml"]}
+# `features:` is mandatory in the MVP (PLAN §0A.10). Names must match bench/gold/split.yaml.
+features:
+  cart: {globs: ["**/cart*"]}
+  coupons: {globs: ["**/coupon*"]}
+  returns: {globs: ["**/return*"]}
+active_profile: free            # frontier | budget | free | local (models.yaml)
+profiles_file: models.yaml
+retrieval: {k: 12, fusion: rrf, rrf_k: 60, rerank: false}   # dedup / impact fallback / audit only
+generation: {techniques: [EP, BVA, decision_table, state_transition]}
+output: {formats: [md, gherkin, json], dir: out/}
+privacy: {redact_pii: false}
+cache: {llm: true, dir: .cache/llm, mode: auto}   # CI: SPECWRIGHT_LLM_CACHE_MODE=replay
+budget: {max_usd: 5, max_tokens: 0}

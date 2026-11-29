@@ -1,0 +1,6 @@
+@startuml
+' synthetic smoke fixture: not ShopNova content, not benchmark gold
+[*] --> Off
+Off --> On : press
+On --> Off : press
+@enduml

@@ -1,0 +1,402 @@
+{
+  "$defs": {
+    "InclusiveBounds": {
+      "additionalProperties": false,
+      "description": "Whether the stated min/max are themselves valid (\"up to 50,000\" => high inclusive).",
+      "properties": {
+        "high": {
+          "default": true,
+          "title": "High",
+          "type": "boolean"
+        },
+        "low": {
+          "default": true,
+          "title": "Low",
+          "type": "boolean"
+        }
+      },
+      "title": "InclusiveBounds",
+      "type": "object"
+    },
+    "Parameter": {
+      "additionalProperties": false,
+      "description": "An input the deterministic technique tools operate on (PLAN §0A.5).\n\n``min-1`` on a currency or date is undefined without ``step``; whether a bound is\nincluded is undefined without ``inclusive``. Constraints from OpenAPI (``origin='openapi'``)\ntake precedence over LLM-extracted ones (``origin='llm'``).",
+      "properties": {
+        "boundaries": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "title": "Boundaries",
+          "type": "array"
+        },
+        "enum_values": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Enum Values"
+        },
+        "inclusive": {
+          "$ref": "#/$defs/InclusiveBounds"
+        },
+        "maximum": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maximum"
+        },
+        "minimum": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minimum"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "nullable": {
+          "default": false,
+          "title": "Nullable",
+          "type": "boolean"
+        },
+        "origin": {
+          "default": "llm",
+          "enum": [
+            "openapi",
+            "llm",
+            "manual"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "partitions": {
+          "items": {
+            "$ref": "#/$defs/Partition"
+          },
+          "title": "Partitions",
+          "type": "array"
+        },
+        "pattern": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pattern"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "step": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Smallest meaningful increment (e.g. 1, 0.01, 'P1D')",
+          "title": "Step"
+        },
+        "type": {
+          "enum": [
+            "integer",
+            "number",
+            "string",
+            "boolean",
+            "enum",
+            "date",
+            "datetime"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ],
+      "title": "Parameter",
+      "type": "object"
+    },
+    "Partition": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "representative": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Representative"
+        },
+        "validity": {
+          "enum": [
+            "valid",
+            "invalid"
+          ],
+          "title": "Validity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "validity"
+      ],
+      "title": "Partition",
+      "type": "object"
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "description": "Pointer to supporting evidence. ``quote`` is snapped to the real source span (§0A.6).",
+      "properties": {
+        "artifact_id": {
+          "description": "Stable id, e.g. \"confluence:12345\" or \"file:docs/prd.md\"",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "artifact_version": {
+          "description": "Confluence version number or content hash",
+          "title": "Artifact Version",
+          "type": "string"
+        },
+        "element_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Diagram node/edge id, OpenAPI operationId or table cell",
+          "title": "Element Id"
+        },
+        "quote": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Supporting text",
+          "title": "Quote"
+        },
+        "section_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Heading-path slug",
+          "title": "Section Id"
+        },
+        "span": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Char offsets in the normalised text, [start, end)",
+          "title": "Span"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "artifact_version"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "parameters": {
+      "items": {
+        "$ref": "#/$defs/Parameter"
+      },
+      "title": "Parameters",
+      "type": "array"
+    },
+    "requirement_ids": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Requirement Ids",
+      "type": "array"
+    },
+    "source_refs": {
+      "items": {
+        "$ref": "#/$defs/SourceRef"
+      },
+      "title": "Source Refs",
+      "type": "array"
+    },
+    "technique": {
+      "enum": [
+        "EP",
+        "BVA",
+        "decision_table",
+        "state_transition",
+        "pairwise",
+        "error_guessing",
+        "use_case"
+      ],
+      "title": "Technique",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "requirement_ids",
+    "description",
+    "technique"
+  ],
+  "title": "TestCondition",
+  "type": "object"
+}

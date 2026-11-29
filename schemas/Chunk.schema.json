@@ -1,0 +1,141 @@
+{
+  "$defs": {
+    "SourceRef": {
+      "additionalProperties": false,
+      "description": "Pointer to supporting evidence. ``quote`` is snapped to the real source span (§0A.6).",
+      "properties": {
+        "artifact_id": {
+          "description": "Stable id, e.g. \"confluence:12345\" or \"file:docs/prd.md\"",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "artifact_version": {
+          "description": "Confluence version number or content hash",
+          "title": "Artifact Version",
+          "type": "string"
+        },
+        "element_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Diagram node/edge id, OpenAPI operationId or table cell",
+          "title": "Element Id"
+        },
+        "quote": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Supporting text",
+          "title": "Quote"
+        },
+        "section_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Heading-path slug",
+          "title": "Section Id"
+        },
+        "span": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Char offsets in the normalised text, [start, end)",
+          "title": "Span"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "artifact_version"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "artifact_id": {
+      "title": "Artifact Id",
+      "type": "string"
+    },
+    "content_hash": {
+      "title": "Content Hash",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "modality": {
+      "enum": [
+        "text",
+        "table",
+        "diagram",
+        "image_desc",
+        "api_op",
+        "test"
+      ],
+      "title": "Modality",
+      "type": "string"
+    },
+    "section_path": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Section Path",
+      "type": "array"
+    },
+    "source_ref": {
+      "$ref": "#/$defs/SourceRef"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "artifact_id",
+    "section_path",
+    "text",
+    "modality",
+    "content_hash",
+    "source_ref"
+  ],
+  "title": "Chunk",
+  "type": "object"
+}

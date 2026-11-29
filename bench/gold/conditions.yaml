@@ -1,0 +1,6 @@
+# conditions.yaml
+# TEMPLATE. Expected test conditions per requirement incl. exact boundary values and partitions.
+# Owner-authored; keep `draft: true` until verified. Schema is finalised in Phase 2 together with
+# the technique tools; until then this file is intentionally empty.
+version: 1
+items: []

@@ -1,0 +1,22 @@
+# parameters.yaml
+# TEMPLATE. Owner-authored. Agents must NOT fabricate gold labels (AGENTS.md); drafts must keep
+# `draft: true` until the owner has verified them. Items with `draft: true` are excluded from all
+# reported metrics. `split` must match bench/gold/split.yaml (dev: cart, coupons, returns;
+# test: payments, order-management, checkout). Test-split gold is written without looking at
+# pipeline output.
+#
+# Item shape (one example, commented out):
+#   - id: GOLD-PARAM-cart-001
+#     feature: cart
+#     split: dev
+#     draft: true
+#     requirement_id: GOLD-REQ-cart-001
+#     name: quantity
+#     type: integer
+#     minimum: 1
+#     maximum: 10
+#     max_inclusive: true       # "up to 10" is inclusive; "fewer than 10" is not
+#     step: 1
+#     unit: units
+version: 1
+items: []

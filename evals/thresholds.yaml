@@ -1,0 +1,5 @@
+# CI gates: deterministic metrics only (PLAN §0A.3). `min` is inclusive.
+smoke:
+  puml_parse.node_f1: {min: 0.98}
+  puml_parse.edge_f1: {min: 0.98}
+  puml_parse.include_rejection_rate: {min: 1.0}
