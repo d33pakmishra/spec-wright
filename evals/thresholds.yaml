@@ -7,3 +7,6 @@ smoke:
   puml_synthetic.roundtrip_exact_graphs: {min: 1.0}
   puml_synthetic.roundtrip_edge_f1: {min: 1.0}
   puml_synthetic.corpus_files_without_unsupported_syntax: {min: 1.0}
+  # SYNTHETIC retrieval: plan target R@10 >= 0.85 (PLAN §8.3); chunk count must be non-trivial
+  retrieval_synthetic.hybrid_recall_at_10: {min: 0.85}
+  retrieval_synthetic.bm25_recall_at_10: {min: 0.85}

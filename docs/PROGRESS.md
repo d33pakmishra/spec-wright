@@ -132,5 +132,24 @@ The **real corpus comes later** (owner-corrected drafts plus the rest of corpus 
 - Still needed from the owner later: corrected corpus drafts, remaining v1 items (see "Next 3 tasks" in the Phase 0
   record), gold labels, and real recordings of image extraction.
 
+## Phase 1 (in progress): what exists so far
+Built as one capability per commit, in the PLAN §0A.12 order (deterministic core, then MD/OpenAPI/PUML, then the rest).
+- **Markdown parser + chunker:** front matter, heading-path sections, tables/code kept whole, hidden-HTML stripping
+  (injection vector), chunk text always equals `doc.text[span]` so quotes verify exactly.
+- **OpenAPI parser:** one chunk per operation, constraints without an LLM, `to_core_parameters`, and
+  `merge_parameters` (OpenAPI wins over LLM, conflicts reported). Real-corpus run found and fixed an `allOf` bug.
+- **PUML Lark parser** (state, activity incl. `switch`, sequence): replaces the stub; unsupported syntax is reported.
+- **Store (sqlite3), local connector, parser registry, hybrid retrieval, RunService, CLI** (`init`, `ingest`, `search`).
+  `specwright ingest` on corpus v1: 12 documents added, 12 unchanged on re-run. ADR 0004 records the storage/retrieval choices.
+- **Evals** (all labelled synthetic, gated on deterministic metrics): `puml_synthetic` (200/200 seeded round trips; real
+  corpus diagrams parse with zero unsupported syntax) and `retrieval_synthetic`.
+- **Honest finding:** on `retrieval_synthetic`, hybrid Recall@10 = 1.0 but hybrid MRR (0.896) is *below* BM25 alone
+  (0.989), because the default dense side (hashing embedder) is weak and RRF dilutes the lexical ranking. Self-retrieval
+  with sampled terms also favours lexical matching. Not tuned away. The real embedder (`retrieval` extra) must be
+  benchmarked, ideally on owner-written queries, before any claim that hybrid helps.
+- **Still to do in Phase 1:** Confluence-export connector + HTML parser (hidden-HTML/XXE hardening), DOCX and
+  testsuite (CSV/XLSX/Gherkin) parsers with synthetic generators, the image pipeline (classify/OCR/vision/cross-check
+  with fakes + replay), image/hallucination eval harness, and Phase 1 acceptance review.
+
 ## Next 3 tasks (Phase 1)
-Phase 1 is being built in staged commits (one capability each); see the Phase 1 section when it lands.
+Phase 1 is being built in staged commits (one capability each); see the list above.

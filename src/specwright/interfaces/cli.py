@@ -1,4 +1,4 @@
-"""Typer CLI. Phase 0 ships ``doctor`` and ``version`` only."""
+"""Typer CLI: ``doctor``, ``version``, ``init``, ``ingest``, ``search`` (Phase 1)."""
 
 from __future__ import annotations
 
@@ -72,3 +72,76 @@ def doctor(
             "[yellow]Some models are not usable yet (see key / num_ctx columns).[/yellow]"
         )
         raise typer.Exit(1)
+
+
+@app.command()
+def init(
+    path: Annotated[Path, typer.Option(help="where to write the config")] = Path("specwright.yaml"),
+    force: Annotated[bool, typer.Option("--force")] = False,
+) -> None:
+    """Create specwright.yaml from the packaged example."""
+    example = Path(__file__).resolve().parents[3] / "specwright.example.yaml"
+    if path.exists() and not force:
+        console.print(f"[red]{path} exists; use --force[/red]")
+        raise typer.Exit(1)
+    path.write_text(example.read_text(encoding="utf-8"), encoding="utf-8")
+    console.print(f"wrote {path}")
+
+
+@app.command()
+def ingest(
+    config: Annotated[Path, typer.Option("--config", help="specwright.yaml")] = Path(
+        "specwright.yaml"
+    ),
+    artifact: Annotated[
+        list[str] | None, typer.Option("--artifact", help="limit to artifact ids")
+    ] = None,
+    strict: Annotated[bool, typer.Option("--strict", help="exit 1 if any document failed")] = False,
+) -> None:
+    """Ingest the configured sources (incremental: unchanged documents are skipped)."""
+    from specwright.config import load_project_config
+    from specwright.core.models import RunRequest, Scope
+    from specwright.knowledge.store import Store
+    from specwright.services.run_service import RunService
+
+    cfg = load_project_config(config)
+    store = Store(config.parent / cfg.store)
+    svc = RunService(cfg, store, base_dir=config.parent)
+    res = svc.start(RunRequest(workflow="ingest", scope=Scope(artifact_ids=artifact or [])))
+    table = Table(title=f"ingest {res.run_id}")
+    table.add_column("outcome")
+    table.add_column("count", justify="right")
+    for k in ("added", "updated", "unchanged", "removed", "skipped", "error"):
+        if res.counts.get(k):
+            table.add_row(k, str(res.counts[k]))
+    console.print(table)
+    for e in res.errors:
+        console.print(f"[red]error[/red] {e}")
+    for w in res.warnings[:20]:
+        console.print(f"[yellow]warning[/yellow] {w}")
+    console.print(f"manifest: {res.manifest_path}")
+    if res.errors and strict:
+        raise typer.Exit(1)
+
+
+@app.command()
+def search(
+    query: str,
+    config: Annotated[Path, typer.Option("--config")] = Path("specwright.yaml"),
+    k: Annotated[int, typer.Option("-k")] = 8,
+    feature: Annotated[str | None, typer.Option(help="restrict to a feature")] = None,
+) -> None:
+    """Hybrid (BM25 + dense, RRF) search over the ingested chunks."""
+    from specwright.config import load_project_config
+    from specwright.knowledge.retrieval import HybridIndex
+    from specwright.knowledge.store import Store
+
+    cfg = load_project_config(config)
+    index = HybridIndex(Store(config.parent / cfg.store))
+    index.build()
+    for hit in index.search(query, k, feature=feature):
+        ch = index.chunk(hit.chunk_id)
+        console.print(
+            f"[bold]{hit.score:.4f}[/bold] {ch.id}  (bm25 #{hit.bm25_rank}, dense #{hit.dense_rank})"
+        )
+        console.print("   " + " ".join(ch.text.split())[:140])

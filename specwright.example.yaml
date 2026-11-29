@@ -1,12 +1,16 @@
-# Example project config (PLAN §7.5). Not read by anything yet: the pipeline arrives in Phase 1+.
+# Example project config (PLAN §7.5). `specwright init` copies this to specwright.yaml.
 project: shopnova-demo
 sources:
-  - {type: folder, path: bench/corpus/v1/files, include: ["**/*.md", "**/*.puml", "**/*.yaml"]}
-# `features:` is mandatory in the MVP (PLAN §0A.10). Names must match bench/gold/split.yaml.
+  - {type: folder, path: bench/corpus/v1/files, include: ["**/*.md", "**/*.puml", "**/*.yaml", "**/*.yml"]}
+# `features:` is mandatory in the MVP (PLAN §0A.10); names must match bench/gold/split.yaml.
+# Globs match the artifact uri relative to its source root.
 features:
   cart: {globs: ["**/cart*"]}
   coupons: {globs: ["**/coupon*"]}
   returns: {globs: ["**/return*"]}
+  payments: {globs: ["**/payment*"]}
+  order-management: {globs: ["**/order-management*", "**/order_lifecycle*"]}
+  checkout: {globs: ["**/checkout*"]}
 active_profile: free            # frontier | budget | free | local (models.yaml)
 profiles_file: models.yaml
 retrieval: {k: 12, fusion: rrf, rrf_k: 60, rerank: false}   # dedup / impact fallback / audit only
