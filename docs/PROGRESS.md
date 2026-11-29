@@ -1,11 +1,10 @@
 # Progress / handoff
 
 ## Current phase
-**Phase 0: NOT yet signed off.** An independent Opus review (see "Review log") returned NOT COMPLETE.
-Code and CI are green, and the review's engineering findings are fixed, but one **Accept criterion is unmet**:
-PLAN §10 requires "corpus v1 committed", and `bench/corpus/v1` holds only the folder layout plus one draft
-diagram. That needs an owner decision (draft the corpus with a non-generator model family, or re-scope
-the criterion in an ADR). Phase 1 must not start until Phase 0 passes re-review.
+**Phase 0: awaiting independent re-review.** Review #1 (Opus) returned NOT COMPLETE (see "Review log").
+Both blockers are now addressed: B2 (network in tests) is fixed, and B1 (corpus v1) is drafted
+(Claude Opus, `draft: true`, documented deviation from §0A.1 in ADR 0003). Phase 0 is only complete
+when a fresh Opus review says so, and then the owner corrects the corpus drafts. Phase 1 must not start before that.
 
 ## Done in Phase 0
 - Repo skeleton: `uv` + Python 3.12, ruff, mypy (strict, whole repo), pytest + hypothesis + syrupy,
@@ -20,7 +19,7 @@ the criterion in an ADR). Phase 1 must not start until Phase 0 passes re-review.
 - `evals/`: runner (`python -m evals.run`), result types with k/n + Wilson CI, `stats.py`
   (Wilson, bootstrap, exact McNemar, paired bootstrap), frozen dev/test split guard + test-split log,
   gold loader (draft items excluded from metrics), `compare.py`, `thresholds.yaml`, stub PUML suite.
-- `bench/`: corpus folder layout (v1/v2/v3), one seed PUML (**no corpus content yet: see above**), gold templates (all empty, `draft: true`),
+- `bench/`: corpus folder layout (v1/v2/v3), one seed PUML , gold templates (all empty, `draft: true`),
   frozen `split.yaml`, `render_puml.py` (include scan + SANDBOX profile + PNG check), `fetch_plantuml.py`.
 - `ingest/puml/`: `security.py` (rejects `!include*` / `!import`) and a STUB state-diagram parser.
 - CI (`.github/workflows/ci.yml`): lint, test, eval-smoke, bench-render.
@@ -29,8 +28,9 @@ the criterion in an ADR). Phase 1 must not start until Phase 0 passes re-review.
 - PUML parser is a **stub**; real Lark grammar is Phase 1. PUML F1 here uses synthetic fixtures
   (`evals/fixtures/puml`), not benchmark gold.
 - `make eval-full`, `make demo*` exit with "not implemented" (Phase 2-3).
-- ShopNova corpus **content** is not written (structure + one draft diagram only). Corpus must be
-  drafted by a different model family than the generator (§0A.1).
+- Corpus v1 is an **agent draft** (6 features, PRD, glossary, OpenAPI, 3 PUML + PNGs), all `draft: true`, not yet
+  corrected by the owner. v2/v3 deltas, `existing_tests.xlsx`, DOCX, Confluence-export HTML and the adversarial
+  pages are not written yet. Same-family drafting is a documented deviation (ADR 0003).
 - `LiteLLMBackend` is untested against live providers (only its kwargs builder is unit-tested).
 - Extras `specwright[docs,vision,api,mcp]` are not defined yet; they are added in the phase that needs them.
 - Prompt freezing: `prompts/frozen.json` + a test exist but there is no `make` target to freeze yet.
@@ -46,6 +46,7 @@ the criterion in an ADR). Phase 1 must not start until Phase 0 passes re-review.
   sockets so any test that touches the network fails. Consider an extra if install size matters.
 - Ruff `E501` is off; the formatter owns line length. Ruff never formats `*.md` (it rewrites the spec's code blocks).
 - ADR [0002](adr/0002-replace-max-cases-cap.md): `max_cases` is optional, with a prioritisation policy (§0A.4).
+- ADR [0003](adr/0003-corpus-drafted-by-claude-opus.md): corpus drafted by Claude Opus although the generator is Claude (deviation from §0A.1).
 - `judge` and `vision` never fall back to the profile default (a judge equal to the generator is circular;
   a text-only default is not a VLM). Unset means `TaskNotConfiguredError`; `doctor` shows `(not configured)`.
 
@@ -60,6 +61,12 @@ untrusted-data delimiter closable in other cases/spacing; PlantUML scanner missi
 `_mark_invalid` misattribution, per-provider rate limiter, schema missing from token estimate, loopback
 `api_base` not treated as local, any BadRequest treated as "mode unsupported"; exclusive-bound test; a real
 replay-cache integration test with a committed recording; "Flipkart-style/Amazon-like" wording in the corpus README.
+Corpus draft review aids: `bench/corpus/v1/README.md` has a key-limits table (a review aid, NOT gold; ingest only
+`v1/files/`). Judgement calls to check first: COD orders become `Paid` at place-order while the payment stays
+`PENDING`; return-to-origin is `Shipped -> Cancelled` (no RTO state); order state = least advanced shipment;
+COD limit ₹50,000 lives in the markdown and is expressed in the API only via `PAYMENT_COD_NOT_AVAILABLE`;
+`prd.md`/`glossary.md` use `split: shared`; several worked examples (MOV, FEST10 rounding, return-window date)
+are close to answers and may be removed.
 Known and deliberately not changed: the grammar-constrained rung is still folded into `json_schema`;
 `TestCase.id` only checks the `TC-` prefix (imported tests may not have derived IDs); the whole of Phase 0
 landed as one large commit (process: later phases get one capability per commit/PR); the default `$` budget
@@ -72,9 +79,7 @@ is unlimited unless `SPECWRIGHT_MAX_USD` is set (nothing loads `.env` yet).
 3. **Model IDs** in `models.yaml` marked `VERIFY` (Gemini, Groq, DeepSeek, OpenAI judge, Ollama tags):
    run `specwright doctor --probe` with your keys and fix them. Only the Anthropic IDs come from the environment.
 4. **Judge model** for the local profile (currently shares the generator; `doctor` warns).
-5. **Corpus v1 (blocks Phase 0 sign-off).** Either name the drafting model family (must differ from the generator,
-   §0A.1) so the 3 dev + 3 test features can be drafted as `draft` and corrected by you, or re-scope the Phase 0
-   Accept criterion by ADR and make corpus v1 a Phase 1 entry gate.
+5. **Correct the corpus v1 drafts** (every file is `draft: true`) and flip the flag. Test-split gold stays hand-written by you.
 
 ## Needs your input: golden labels (I will not fabricate these)
 In `bench/gold/`, all templates are empty. Suggested order (REVIEW #1; dev split first so evals run early):
