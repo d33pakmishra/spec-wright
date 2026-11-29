@@ -100,3 +100,19 @@ def test_every_committed_puml_passes_the_security_scan() -> None:
     assert found, "expected at least the seed diagram"
     for p in found:
         assert_safe(p.read_text(encoding="utf-8"), name=str(p))
+
+
+def test_tools_run_as_modules_from_the_repo_root() -> None:
+    """CI/Make invoke `python -m bench.tools.*`; running by file path breaks the `bench` import."""
+    import sys
+
+    root = Path(__file__).resolve().parents[2]
+    for mod in ("bench.tools.render_puml", "bench.tools.fetch_plantuml"):
+        proc = subprocess.run(  # noqa: S603
+            [sys.executable, "-m", mod, "--help"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr

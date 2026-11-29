@@ -64,4 +64,4 @@ jobs:
         with: {enable-cache: true}
       - run: uv sync --locked
       - run: make plantuml-jar
-      - run: uv run python bench/tools/render_puml.py bench/corpus --engine jar --check
+      - run: uv run python -m bench.tools.render_puml bench/corpus --engine jar --check

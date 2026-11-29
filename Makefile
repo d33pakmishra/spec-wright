@@ -34,7 +34,7 @@ plantuml-jar:     ## download a pinned PlantUML jar from Maven Central, verifyin
 	uv run python bench/tools/fetch_plantuml.py --version $(PLANTUML_VERSION)
 
 bench-render:     ## render bench/**/*.puml to PNG (SANDBOX security profile)
-	uv run python bench/tools/render_puml.py bench/corpus
+	uv run python -m bench.tools.render_puml bench/corpus
 
 clean:
 	rm -rf .pytest_cache .mypy_cache .ruff_cache evals/results/*/ out/

@@ -1,6 +1,6 @@
 """Render PlantUML sources to PNG, safely.
 
-    python bench/tools/render_puml.py bench/corpus [--engine auto|jar|docker] [--check]
+    python -m bench.tools.render_puml bench/corpus [--engine auto|jar|docker] [--check]
 
 * Every source is scanned first (``!include*`` / ``!import`` / remote refs are rejected).
 * Rendering runs with ``PLANTUML_SECURITY_PROFILE=SANDBOX`` (no file reads, no network).
