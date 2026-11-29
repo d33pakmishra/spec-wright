@@ -10,3 +10,9 @@ smoke:
   # SYNTHETIC retrieval: plan target R@10 >= 0.85 (PLAN §8.3); chunk count must be non-trivial
   retrieval_synthetic.hybrid_recall_at_10: {min: 0.85}
   retrieval_synthetic.bm25_recall_at_10: {min: 0.85}
+  # SYNTHETIC ingestion: fidelity (PLAN §8.3 cell accuracy >= 0.95) and hidden-content injection
+  ingest_synthetic.heading_recall: {min: 0.98}
+  ingest_synthetic.table_cell_accuracy: {min: 0.95}
+  ingest_synthetic.hidden_canaries_stripped: {min: 1.0}
+  ingest_synthetic.md_hidden_canaries_stripped: {min: 1.0}
+  ingest_synthetic.visible_controls_survive: {min: 1.0}

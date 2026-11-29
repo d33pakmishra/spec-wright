@@ -42,6 +42,7 @@ dev = [
   "mypy>=1.11",
   "types-PyYAML",
   "pre-commit>=3.8",
+  "types-defusedxml>=0.7.0.20260504",
 ]
 
 [tool.pytest.ini_options]

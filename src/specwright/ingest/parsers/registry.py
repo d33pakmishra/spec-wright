@@ -7,6 +7,7 @@ from pathlib import PurePosixPath
 
 import yaml
 
+from specwright.ingest.parsers.confluence import parse_confluence_html
 from specwright.ingest.parsers.markdown import parse_markdown
 from specwright.ingest.parsers.openapi import parse_openapi
 from specwright.ingest.parsers.puml import parse_puml
@@ -35,6 +36,8 @@ PARSERS: dict[str, Parser] = {
     ".markdown": parse_markdown,
     ".puml": parse_puml,
     ".plantuml": parse_puml,
+    ".html": parse_confluence_html,
+    ".htm": parse_confluence_html,
 }
 
 

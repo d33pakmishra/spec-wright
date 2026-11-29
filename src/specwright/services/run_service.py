@@ -17,6 +17,7 @@ from specwright import __version__
 from specwright.config import ProjectConfig
 from specwright.core.fingerprint import sha1_of
 from specwright.core.models import RunRequest
+from specwright.ingest.connectors.confluence_export import ConfluenceExportConnector
 from specwright.ingest.connectors.local import LocalFolderConnector
 from specwright.ingest.parsers.registry import Unsupported, parse_document
 from specwright.knowledge.store import Store
@@ -72,10 +73,14 @@ class RunService:
         present: set[str] = set()
         force = self.store.meta("features_hash") != self.config.features_hash()
         for src in self.config.sources:
-            if src.type != "folder":
+            conn: LocalFolderConnector | ConfluenceExportConnector
+            if src.type == "folder":
+                conn = LocalFolderConnector(self.base_dir / src.path, src.include)
+            elif src.type == "confluence_export":
+                conn = ConfluenceExportConnector(self.base_dir / src.path)
+            else:
                 res.errors.append(f"source type {src.type!r} is not supported yet")
                 continue
-            conn = LocalFolderConnector(self.base_dir / src.path, src.include)
             for raw in conn.fetch():
                 if (
                     request.scope.artifact_ids
