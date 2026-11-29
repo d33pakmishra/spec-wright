@@ -26,6 +26,23 @@ class CacheMode(StrEnum):
         return cls(raw) if raw else (default or cls.AUTO)
 
 
+def _stable_messages(messages: list[Any]) -> list[Any]:
+    """Image data URIs are replaced by their digest: same image, same key, small key payload."""
+    out: list[Any] = []
+    for m in messages:
+        c = m["content"]
+        if isinstance(c, list):
+            parts = []
+            for p in c:
+                url = p.get("image_url", {}).get("url", "") if p.get("type") == "image_url" else ""
+                if url.startswith("data:"):
+                    p = {"type": "image_url", "sha256": hashlib.sha256(url.encode()).hexdigest()}
+                parts.append(p)
+            m = {**m, "content": parts}
+        out.append(m)
+    return out
+
+
 def request_key(req: BackendRequest, task: str, prompt_id: str | None) -> str:
     """Hash of everything that determines a response. The structured-output *mode* is excluded
     on purpose, so replay still works if the ladder resolves differently on another machine."""
@@ -34,7 +51,7 @@ def request_key(req: BackendRequest, task: str, prompt_id: str | None) -> str:
         "task": task,
         "prompt": prompt_id,
         "model": req.model,
-        "messages": req.messages,
+        "messages": _stable_messages(req.messages),
         "schema": req.json_schema,
         "temperature": req.temperature,
         "max_tokens": req.max_tokens,

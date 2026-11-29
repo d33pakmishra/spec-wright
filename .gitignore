@@ -24,4 +24,5 @@ evals/results/*
 .cache/llm/*
 !.cache/llm/.gitkeep
 bench/.tools/
+bench/synthetic/
 *.jar

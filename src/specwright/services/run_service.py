@@ -19,7 +19,9 @@ from specwright.core.fingerprint import sha1_of
 from specwright.core.models import RunRequest
 from specwright.ingest.connectors.confluence_export import ConfluenceExportConnector
 from specwright.ingest.connectors.local import LocalFolderConnector
+from specwright.ingest.images.pipeline import ImagePipeline, link_to_section
 from specwright.ingest.parsers.registry import Unsupported, parse_document
+from specwright.ingest.types import ParsedDocument
 from specwright.knowledge.store import Store
 
 
@@ -54,8 +56,16 @@ def new_run_id(request: RunRequest) -> str:
 
 
 class RunService:
-    def __init__(self, config: ProjectConfig, store: Store, *, base_dir: Path = Path(".")) -> None:
+    def __init__(
+        self,
+        config: ProjectConfig,
+        store: Store,
+        *,
+        base_dir: Path = Path("."),
+        image_pipeline: ImagePipeline | None = None,
+    ) -> None:
         self.config, self.store, self.base_dir = config, store, base_dir
+        self.images = image_pipeline
 
     def start(self, request: RunRequest) -> RunResult:
         if request.workflow == "ingest":
@@ -71,6 +81,7 @@ class RunService:
         res = RunResult(run_id=run_id, workflow="ingest")
         counts: Counter[str] = Counter()
         present: set[str] = set()
+        parents: list[ParsedDocument] = []  # pages seen this run, to link their images
         force = self.store.meta("features_hash") != self.config.features_hash()
         for src in self.config.sources:
             conn: LocalFolderConnector | ConfluenceExportConnector
@@ -88,7 +99,16 @@ class RunService:
                 ):
                     continue
                 try:
-                    parsed = parse_document(raw)
+                    if raw.mime.startswith("image/"):
+                        if self.images is None:
+                            raise Unsupported(
+                                f"{raw.uri}: image skipped (run with --images to enable the pipeline)"
+                            )
+                        parent = next((p for p in parents if link_to_section(p, raw.uri)), None)
+                        parsed = self.images.to_document(raw, self.images.process(raw), parent)
+                    else:
+                        parsed = parse_document(raw)
+                        parents.append(parsed)
                     parsed.artifact.metadata["features"] = feature_tags(raw.uri, self.config)
                     parsed.artifact.metadata["source_root"] = src.path
                 except Unsupported as exc:
@@ -117,6 +137,11 @@ class RunService:
         return res
 
     def _write_manifest(self, request: RunRequest, res: RunResult, seconds: float) -> Path:
+        tracker: dict[str, Any] = (
+            self.images.gw.tracker.summary()
+            if self.images
+            else {"tokens": 0, "live_usd": 0.0, "recorded_usd": 0.0}
+        )
         out = (
             self.base_dir
             / str(self.config.output.get("dir", "out/"))
@@ -135,8 +160,9 @@ class RunService:
             "warnings": res.warnings,
             "skipped": res.skipped,
             "duration_s": round(seconds, 3),
-            "tokens": 0,
-            "usd": 0.0,  # ingest makes no LLM calls (images are the exception, Phase 1c)
+            "tokens": tracker["tokens"],
+            "usd": tracker["live_usd"],  # 0 unless the image pipeline made live calls
+            "recorded_usd": tracker["recorded_usd"],
         }
         path = out / "manifest.json"
         path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")

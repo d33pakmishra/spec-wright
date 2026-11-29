@@ -1,4 +1,4 @@
-.PHONY: setup test lint fmt schemas eval-smoke eval-full demo demo-local demo-api plantuml-jar bench-render clean
+.PHONY: setup test lint fmt schemas synth eval-smoke eval-full demo demo-local demo-api plantuml-jar bench-render clean
 export UV_PYTHON ?= 3.12
 
 setup:            ## uv sync + git hooks
@@ -16,6 +16,9 @@ lint:             ## ruff + mypy
 fmt:
 	uv run ruff check --fix .
 	uv run ruff format .
+
+synth:            ## deterministic multi-format synthetic corpus -> bench/synthetic/ (gitignored)
+	uv run python -m bench.tools.synth_corpus
 
 schemas:          ## regenerate schemas/*.json from core/models.py
 	uv run python -m specwright.core.schema

@@ -228,7 +228,7 @@ def test_run_service_ingests_a_confluence_export_and_skips_images_loudly(tmp_pat
     r = RunService(cfg, store, base_dir=tmp_path).start(RunRequest(workflow="ingest"))
     assert r.counts == {"added": 1, "skipped": 1}  # images await the image pipeline
     assert store.artifact_ids() == ["confluence:4242"]
-    assert any("no parser for .png" in s for s in r.skipped)
+    assert any("--images" in s for s in r.skipped)
 
 
 def test_registry_routes_html_to_the_confluence_parser() -> None:

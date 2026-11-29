@@ -18,9 +18,29 @@ TASK_CLASSES: tuple[str, ...] = (
 )
 
 
+ContentPart = dict[
+    str, Any
+]  # {"type": "text", "text": ...} | {"type": "image_url", "image_url": {"url": ...}}
+
+
 class Message(TypedDict):
     role: Literal["system", "user", "assistant"]
-    content: str
+    content: str | list[ContentPart]  # a list of parts carries images (vision task)
+
+
+def image_part(data: bytes, mime: str = "image/png") -> ContentPart:
+    import base64
+
+    return {
+        "type": "image_url",
+        "image_url": {"url": f"data:{mime};base64,{base64.b64encode(data).decode()}"},
+    }
+
+
+def text_of(content: str | list[ContentPart]) -> str:
+    if isinstance(content, str):
+        return content
+    return "\n".join(str(p.get("text", "")) for p in content if p.get("type") == "text")
 
 
 class StructuredMode(StrEnum):

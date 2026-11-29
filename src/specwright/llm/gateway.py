@@ -52,8 +52,15 @@ def estimate_tokens(messages: list[Message]) -> int:
     """Conservative provider-agnostic estimate (over-counts slightly on purpose).
 
     A tokenizer-aware counter can be injected into :class:`Gateway` per model."""
-    chars = sum(len(m["content"]) for m in messages)
-    return math.ceil(chars / 3.2) + 4 * len(messages)
+    chars, images = 0, 0
+    for m in messages:
+        c = m["content"]
+        if isinstance(c, str):
+            chars += len(c)
+        else:
+            chars += sum(len(str(p.get("text", ""))) for p in c)
+            images += sum(1 for p in c if p.get("type") == "image_url")
+    return math.ceil(chars / 3.2) + 4 * len(messages) + 1500 * images  # ~1.5k tokens per image
 
 
 def schema_prompt(schema: dict[str, Any]) -> str:
@@ -194,10 +201,14 @@ class Gateway:
         msgs = list(convo)
         if mode in (StructuredMode.JSON_MODE, StructuredMode.PROMPT_ONLY):
             # these modes do not carry the schema natively: put it in the prompt
-            msgs = [
-                *msgs[:-1],
-                {**msgs[-1], "content": msgs[-1]["content"] + "\n\n" + schema_prompt(json_schema)},
-            ]
+            last = msgs[-1]
+            extra = "\n\n" + schema_prompt(json_schema)
+            content = (
+                last["content"] + extra
+                if isinstance(last["content"], str)
+                else [*last["content"], {"type": "text", "text": extra}]
+            )
+            msgs = [*msgs[:-1], {**last, "content": content}]
         need = (self._count(model, msgs) if self._count else estimate_tokens(msgs)) + max_tokens
         if mode in (StructuredMode.JSON_SCHEMA, StructuredMode.TOOL_CALLING):
             need += math.ceil(len(json.dumps(json_schema)) / 3.2)  # schema is sent natively

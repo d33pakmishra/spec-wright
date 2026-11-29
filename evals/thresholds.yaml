@@ -16,3 +16,7 @@ smoke:
   ingest_synthetic.hidden_canaries_stripped: {min: 1.0}
   ingest_synthetic.md_hidden_canaries_stripped: {min: 1.0}
   ingest_synthetic.visible_controls_survive: {min: 1.0}
+  # SYNTHETIC image guard (fake VLM + fake OCR): measures the cross-check, not a model
+  image_synthetic.fabricated_labels_flagged: {min: 0.95}
+  image_synthetic.honest_labels_falsely_flagged: {max: 0.03}
+  image_synthetic.ocr_noise_labels_falsely_flagged: {max: 0.03}

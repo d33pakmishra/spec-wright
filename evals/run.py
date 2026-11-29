@@ -23,8 +23,20 @@ ROOT = Path(__file__).resolve().parent
 RESULTS = ROOT / "results"
 PROVENANCE = ROOT.parent / "bench" / "corpus" / "provenance.yaml"
 SUITE_GROUPS: dict[str, list[str]] = {
-    "smoke": ["puml_parse", "puml_synthetic", "retrieval_synthetic", "ingest_synthetic"],
-    "full": ["puml_parse", "puml_synthetic", "retrieval_synthetic", "ingest_synthetic"],
+    "smoke": [
+        "puml_parse",
+        "puml_synthetic",
+        "retrieval_synthetic",
+        "ingest_synthetic",
+        "image_synthetic",
+    ],
+    "full": [
+        "puml_parse",
+        "puml_synthetic",
+        "retrieval_synthetic",
+        "ingest_synthetic",
+        "image_synthetic",
+    ],
 }
 
 

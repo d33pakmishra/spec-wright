@@ -10,6 +10,7 @@ from rich.console import Console
 from rich.table import Table
 
 from specwright import __version__
+from specwright.ingest.images.pipeline import ImagePipeline
 from specwright.llm.cache import CacheMode, ResponseCache
 from specwright.llm.cost import Budget, CostTracker
 from specwright.llm.doctor import build_report, probe, warnings
@@ -97,6 +98,9 @@ def ingest(
         list[str] | None, typer.Option("--artifact", help="limit to artifact ids")
     ] = None,
     strict: Annotated[bool, typer.Option("--strict", help="exit 1 if any document failed")] = False,
+    images: Annotated[
+        bool, typer.Option("--images", help="run the image pipeline (vision model: costs tokens)")
+    ] = False,
 ) -> None:
     """Ingest the configured sources (incremental: unchanged documents are skipped)."""
     from specwright.config import load_project_config
@@ -106,7 +110,30 @@ def ingest(
 
     cfg = load_project_config(config)
     store = Store(config.parent / cfg.store)
-    svc = RunService(cfg, store, base_dir=config.parent)
+    pipeline = None
+    if images:
+        from specwright.ingest.images.ocr import NullOcr, OcrEngine
+
+        models = load_models_config(config.parent / cfg.profiles_file)
+        gw = Gateway(
+            models,
+            LiteLLMBackend(),
+            ResponseCache(config.parent / ".cache/llm", CacheMode.from_env()),
+            CostTracker(Budget.from_env()),
+            profile=cfg.active_profile,
+        )
+        ocr: OcrEngine
+        try:
+            from specwright.ingest.images.ocr import RapidOcrEngine
+
+            ocr = RapidOcrEngine()
+        except ImportError:
+            console.print(
+                "[yellow]rapidocr not installed (extra 'vision'): cross-check skipped[/yellow]"
+            )
+            ocr = NullOcr()
+        pipeline = ImagePipeline(gw, ocr, PromptStore(config.parent / "prompts"))
+    svc = RunService(cfg, store, base_dir=config.parent, image_pipeline=pipeline)
     res = svc.start(RunRequest(workflow="ingest", scope=Scope(artifact_ids=artifact or [])))
     table = Table(title=f"ingest {res.run_id}")
     table.add_column("outcome")

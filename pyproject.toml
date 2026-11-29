@@ -17,7 +17,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-retrieval = ["fastembed>=0.3"]   # real dense embeddings (bge-small); default is the built-in hashing embedder
+retrieval = ["fastembed>=0.3"]
+vision = ["rapidocr-onnxruntime>=1.3"]   # real OCR for the image pipeline (not needed for tests/CI)   # real dense embeddings (bge-small); default is the built-in hashing embedder
 
 # Heavy dependencies are extras (PLAN §0A.9). They are added in the phase that needs them:
 #   specwright[docs,vision,api,mcp]
@@ -73,7 +74,7 @@ files = ["src", "evals", "bench/tools", "tests"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["litellm.*", "syrupy.*", "fastembed.*"]
+module = ["litellm.*", "syrupy.*", "fastembed.*", "rapidocr_onnxruntime.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]
