@@ -1,7 +1,7 @@
 """STUB PUML-parse suite. Per PLAN §0A.2 this is a *unit-test-grade* check, not a headline metric:
 the headline state graphs are hand-written gold, and the real parser arrives in Phase 1.
 
-It runs the stub parser over synthetic fixtures (evals/fixtures/puml, NOT benchmark gold) and
+It runs the real Lark parser over synthetic fixtures (evals/fixtures/puml, NOT benchmark gold) and
 checks that PlantUML include directives are rejected."""
 
 from __future__ import annotations
@@ -15,8 +15,8 @@ from evals.metrics.graph import graph_prf
 from evals.stats import wilson_interval
 from evals.types import EvalResult, MetricValue
 from specwright.core.models import DiagramEdge, DiagramGraph, DiagramNode
+from specwright.ingest.puml.parser import parse_state_diagram
 from specwright.ingest.puml.security import PumlSecurityError
-from specwright.ingest.puml.stub_parser import parse_state_diagram
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "puml"
 
@@ -77,7 +77,7 @@ def run(config: dict[str, Any] | None = None) -> EvalResult:
         },
         per_item=items,
         meta={
-            "stub": True,
+            "stub": False,
             "gold": "synthetic fixtures in evals/fixtures/puml (not benchmark gold)",
         },
     )

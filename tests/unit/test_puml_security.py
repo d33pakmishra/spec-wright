@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
+from specwright.ingest.puml.parser import parse_state_diagram
 from specwright.ingest.puml.security import PumlSecurityError, assert_safe
-from specwright.ingest.puml.stub_parser import parse_state_diagram
 
 
 @pytest.mark.parametrize(
@@ -32,17 +32,17 @@ def test_error_reports_line_number() -> None:
         assert_safe("@startuml\n[*] --> A\n!include nope\n", name="x.puml")
 
 
-def test_stub_parser_extracts_states_and_labelled_edges() -> None:
-    g = parse_state_diagram('state "Long name" as L\n[*] --> L\nL --> M : go\n')
+def test_parser_extracts_states_and_labelled_edges() -> None:
+    g = parse_state_diagram('@startuml\nstate "Long name" as L\n[*] --> L\nL --> M : go\n@enduml')
     assert {n.id: n.label for n in g.nodes} == {"L": "Long name", "[*]": "[*]", "M": "M"}
     assert [(e.source, e.target, e.label) for e in g.edges] == [
         ("[*]", "L", None),
         ("L", "M", "go"),
     ]
-    assert g.confidence < 1.0  # stub parser never claims full confidence
+    assert g.confidence == 1.0
 
 
-def test_stub_parser_refuses_includes() -> None:
+def test_parser_refuses_includes() -> None:
     with pytest.raises(PumlSecurityError):
         parse_state_diagram("!include /etc/passwd\n[*] --> A\n")
 

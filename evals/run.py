@@ -22,7 +22,10 @@ from evals.types import EvalResult
 ROOT = Path(__file__).resolve().parent
 RESULTS = ROOT / "results"
 PROVENANCE = ROOT.parent / "bench" / "corpus" / "provenance.yaml"
-SUITE_GROUPS: dict[str, list[str]] = {"smoke": ["puml_parse"], "full": ["puml_parse"]}
+SUITE_GROUPS: dict[str, list[str]] = {
+    "smoke": ["puml_parse", "puml_synthetic"],
+    "full": ["puml_parse", "puml_synthetic"],
+}
 
 
 def check_thresholds(

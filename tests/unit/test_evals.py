@@ -162,7 +162,7 @@ def test_puml_parse_suite_is_perfect_on_supported_subset() -> None:
     assert res.metrics["node_f1"].value == 1.0
     assert res.metrics["edge_f1"].value == 1.0
     assert res.metrics["include_rejection_rate"].value == 1.0
-    assert res.meta["stub"] is True
+    assert res.meta["stub"] is False
 
 
 def test_gate_fails_on_regression_and_on_non_deterministic_metric() -> None:

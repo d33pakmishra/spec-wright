@@ -3,3 +3,7 @@ smoke:
   puml_parse.node_f1: {min: 0.98}
   puml_parse.edge_f1: {min: 0.98}
   puml_parse.include_rejection_rate: {min: 1.0}
+  # SYNTHETIC suite: proves syntax coverage on generated graphs, not headline quality
+  puml_synthetic.roundtrip_exact_graphs: {min: 1.0}
+  puml_synthetic.roundtrip_edge_f1: {min: 1.0}
+  puml_synthetic.corpus_files_without_unsupported_syntax: {min: 1.0}
