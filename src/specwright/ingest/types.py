@@ -80,6 +80,35 @@ class ApiOperation(BaseModel):
     responses: list[ApiResponse] = Field(default_factory=list)
 
 
+class ImportedStep(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: str = ""
+    expected: str = ""
+    data: str | None = None
+
+
+class ImportedTest(BaseModel):
+    """A test from an existing suite. Not a ``TestCase``: it has no derived ID or requirement
+    link until the audit workflow links it (PLAN §5.2, §6F)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    title: str
+    priority: str | None = None
+    type: str | None = None
+    technique: str | None = None
+    status: str | None = None
+    requirement_refs: list[str] = Field(
+        default_factory=list
+    )  # as written in the source, unverified
+    preconditions: list[str] = Field(default_factory=list)
+    steps: list[ImportedStep] = Field(default_factory=list)
+    source_row: int = 0
+    extra: dict[str, Any] = Field(default_factory=dict)
+
+
 class ParsedDocument(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -89,6 +118,7 @@ class ParsedDocument(BaseModel):
     chunks: list[Chunk] = Field(default_factory=list)
     diagrams: list[DiagramGraph] = Field(default_factory=list)
     api_ops: list[ApiOperation] = Field(default_factory=list)
+    tests: list[ImportedTest] = Field(default_factory=list)
     warnings: list[str] = Field(
         default_factory=list
     )  # e.g. hidden_html_stripped, unsupported syntax

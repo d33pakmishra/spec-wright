@@ -20,7 +20,7 @@ from typing import Literal
 import numpy as np
 
 from specwright.core.models import Artifact, Chunk, DiagramGraph
-from specwright.ingest.types import ApiOperation, ParsedDocument
+from specwright.ingest.types import ApiOperation, ImportedTest, ParsedDocument
 
 SCHEMA_VERSION = 1
 UpsertResult = Literal["added", "updated", "unchanged"]
@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS diagram_graph(
 CREATE TABLE IF NOT EXISTS api_op(
   artifact_id TEXT NOT NULL, operation_id TEXT NOT NULL, body TEXT NOT NULL,
   PRIMARY KEY(artifact_id, operation_id));
+CREATE TABLE IF NOT EXISTS imported_test(
+  artifact_id TEXT NOT NULL, test_id TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(artifact_id, test_id));
 CREATE TABLE IF NOT EXISTS trace_edge(
   src_type TEXT NOT NULL, src_id TEXT NOT NULL, dst_type TEXT NOT NULL, dst_id TEXT NOT NULL,
   kind TEXT NOT NULL, PRIMARY KEY(src_type, src_id, dst_type, dst_id, kind));
@@ -148,7 +150,7 @@ class Store:
                 "DELETE FROM embedding WHERE chunk_id IN (SELECT id FROM chunk WHERE artifact_id=?)",
                 (art.id,),
             )
-            for table in ("chunk", "section", "diagram_graph", "api_op"):
+            for table in ("chunk", "section", "diagram_graph", "api_op", "imported_test"):
                 db.execute(f"DELETE FROM {table} WHERE artifact_id=?", (art.id,))  # noqa: S608 - fixed names
             db.execute(
                 "INSERT OR REPLACE INTO artifact(id,kind,title,uri,version,content_hash,fetched_at,metadata,text,removed)"
@@ -194,6 +196,10 @@ class Store:
             db.executemany(
                 "INSERT INTO diagram_graph VALUES(?,?,?)",
                 [(art.id, i, g.model_dump_json()) for i, g in enumerate(doc.diagrams)],
+            )
+            db.executemany(
+                "INSERT OR REPLACE INTO imported_test VALUES(?,?,?)",
+                [(art.id, t.id, t.model_dump_json()) for t in doc.tests],
             )
             db.executemany(
                 "INSERT INTO api_op VALUES(?,?,?)",
@@ -273,6 +279,16 @@ class Store:
             "SELECT body FROM api_op WHERE artifact_id=? ORDER BY operation_id", (artifact_id,)
         )
         return [ApiOperation.model_validate_json(r[0]) for r in rows]
+
+    def imported_tests(self, artifact_id: str | None = None) -> list[ImportedTest]:
+        q = "SELECT body FROM imported_test"
+        args: list[object] = []
+        if artifact_id:
+            q, args = q + " WHERE artifact_id=?", [artifact_id]
+        return [
+            ImportedTest.model_validate_json(r[0])
+            for r in self.db.execute(q + " ORDER BY artifact_id, rowid", args)
+        ]
 
     # ------------------------------------------------------------------ traceability
     def add_trace_edge(
