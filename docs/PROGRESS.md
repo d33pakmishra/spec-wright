@@ -1,7 +1,7 @@
 # Progress / handoff
 
 ## Current phase
-**Phase 0 (foundations and eval scaffolding): code complete, awaiting owner input and CI confirmation.**
+**Phase 0 (foundations and eval scaffolding): code complete and CI-green (run 2, all 4 jobs). Awaiting owner input (golden labels, open questions).**
 
 ## Done in Phase 0
 - Repo skeleton: `uv` + Python 3.12, ruff, mypy (strict, whole repo), pytest + hypothesis + syrupy,
@@ -30,7 +30,8 @@
 - `LiteLLMBackend` is untested against live providers (only its kwargs builder is unit-tested).
 - Extras `specwright[docs,vision,api,mcp]` are not defined yet; they are added in the phase that needs them.
 - Prompt freezing: `prompts/frozen.json` + a test exist but there is no `make` target to freeze yet.
-- Not verified here: the PlantUML render (see below), the Docker render path, GitHub Actions run.
+- Verified in GitHub Actions only (not in the dev container): the PlantUML jar render (`bench-render` job: sha1-verified jar, SANDBOX profile, PNG magic check, `--check` mode so nothing is written). Docker render path is untested. CI actions are pinned to major tags, not SHAs.
+- Lesson: bench tools must be run as `python -m bench.tools.<name>`; running by path breaks the `bench` import (caught by CI, regression test added).
 
 ## Decisions
 - ADR [0001](adr/0001-parameter-inclusive-bounds.md): `Parameter.inclusive` is `{low, high}`.
