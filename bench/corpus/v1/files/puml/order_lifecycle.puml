@@ -1,16 +1,27 @@
 @startuml
-' DRAFT (agent-scaffolded seed, fictional ShopNova): owner must review and correct before it is used as gold.
-' Used in Phase 0 to exercise bench/tools/render_puml.py.
+' DRAFT (drafted_by: claude-opus; owner must review)
+' Fictional ShopNova marketplace. Corpus v1, version 1. Matches order-management.md section 2.
 !pragma layout smetana
-title ShopNova order lifecycle (draft)
-[*] --> Created
-Created --> Paid : payment captured
-Created --> Cancelled : buyer cancels
-Paid --> Packed : seller packs
-Paid --> Cancelled : buyer cancels in window
-Packed --> Shipped : courier pickup
+title ShopNova order lifecycle
+
+state Created
+state Paid
+state Packed
+state Shipped
+state Delivered
+state Cancelled
+state Returned
+
+[*] --> Created : order placed
+Created --> Paid : payment captured or COD confirmed
+Created --> Cancelled : buyer cancels or payment not completed
+Paid --> Packed : seller packs shipment
+Paid --> Cancelled : buyer or seller cancels, or not packed within 48 h
+Packed --> Shipped : courier picks up shipment
+Packed --> Cancelled : buyer cancels before courier pickup
 Shipped --> Delivered : delivery confirmed
-Delivered --> Returned : return completed
+Shipped --> Cancelled : returned to origin (refused or 3 failed delivery attempts)
+Delivered --> Returned : all units returned and refunded
 Cancelled --> [*]
 Delivered --> [*]
 Returned --> [*]

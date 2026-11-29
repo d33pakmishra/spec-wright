@@ -1,0 +1,37 @@
+@startuml
+' DRAFT (drafted_by: claude-opus; owner must review)
+' Fictional ShopNova marketplace. Corpus v1, version 1. Matches payments.md sections 5 and 6.
+!pragma layout smetana
+title ShopNova payment lifecycle
+
+state Pending
+state Authorised
+state Captured
+state Failed
+state Expired
+state Voided
+state "Partially refunded" as PartiallyRefunded
+state Refunded
+
+[*] --> Pending : attempt started or COD order confirmed
+Pending --> Captured : UPI, net banking or wallet success
+Pending --> Authorised : card authorised (3-D Secure)
+Authorised --> Captured : auto-capture within 60 s
+Authorised --> Voided : capture failed or order cancelled
+Pending --> Captured : COD cash collected at delivery
+Pending --> Voided : COD order cancelled or returned to origin
+Pending --> Failed : attempt declined
+Pending --> Expired : no result within attempt timeout
+Failed --> Pending : retry (fewer than 3 attempts, window open)
+Expired --> Pending : retry (fewer than 3 attempts, window open)
+Voided --> Pending : retry after capture failure (fewer than 3 attempts, window open)
+Captured --> PartiallyRefunded : partial refund completed
+PartiallyRefunded --> PartiallyRefunded : further partial refund completed
+PartiallyRefunded --> Refunded : refunds reach captured amount
+Captured --> Refunded : full refund completed
+Failed --> [*] : 3 attempts used or window ended
+Expired --> [*] : 3 attempts used or window ended
+Voided --> [*]
+Captured --> [*]
+Refunded --> [*]
+@enduml

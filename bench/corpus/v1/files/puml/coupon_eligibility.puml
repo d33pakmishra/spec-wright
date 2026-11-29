@@ -1,0 +1,83 @@
+@startuml
+' DRAFT (drafted_by: claude-opus; owner must review)
+' Fictional ShopNova marketplace. Corpus v1, version 1. Matches coupons.md section 4.
+!pragma layout smetana
+title ShopNova coupon eligibility evaluation
+
+start
+:Trim spaces and convert code to uppercase;
+if (Coupon apply locked for this account?) then (yes)
+  :Reject with COUPON_RATE_LIMITED;
+  stop
+else (no)
+endif
+if (Code matches 6-12 chars, starts with a letter, A-Z 0-9 only?) then (no)
+  :Reject with COUPON_INVALID_FORMAT;
+  stop
+else (yes)
+endif
+if (Coupon with this code exists?) then (no)
+  :Reject with COUPON_NOT_FOUND;
+  stop
+else (yes)
+endif
+if (Now before validFrom?) then (yes)
+  :Reject with COUPON_NOT_YET_ACTIVE;
+  stop
+else (no)
+endif
+if (Now after 23:59:59 IST on validUntil?) then (yes)
+  :Reject with COUPON_EXPIRED;
+  stop
+else (no)
+endif
+if (Global cap reached?) then (yes)
+  :Reject with COUPON_EXHAUSTED;
+  stop
+else (no)
+endif
+if (Buyer's uses reached per-user cap?) then (yes)
+  :Reject with COUPON_USAGE_LIMIT_REACHED;
+  stop
+else (no)
+endif
+if (New-user coupon and buyer has a delivered order?) then (yes)
+  :Reject with COUPON_NOT_APPLICABLE;
+  stop
+else (no)
+endif
+:Compute eligible subtotal
+(exclude gift cards, gold & silver coins, coupon exclusions,
+sale-event items unless saleEligible, unavailable lines);
+if (Eligible subtotal more than 0.00?) then (no)
+  :Reject with COUPON_NOT_APPLICABLE;
+  stop
+else (yes)
+endif
+if (Eligible subtotal at least MOV?) then (no)
+  :Reject with COUPON_MIN_ORDER_NOT_MET
+  (include shortfall);
+  stop
+else (yes)
+endif
+if (Another coupon already applied?) then (yes)
+  if (Result is one stackable discount coupon plus one FREE_SHIPPING coupon?) then (no)
+    :Reject with COUPON_NOT_STACKABLE;
+    stop
+  else (yes)
+  endif
+else (no)
+endif
+switch (Coupon type?)
+case (FLAT)
+  :Discount = coupon value;
+case (PERCENT)
+  :Discount = eligible subtotal x percentage / 100,
+  rounded down to the paisa, limited to the cap;
+case (FREE_SHIPPING)
+  :Shipping fee = 0.00;
+endswitch
+:Apportion discount to eligible lines;
+:Apply coupon to cart;
+stop
+@enduml

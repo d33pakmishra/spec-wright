@@ -1,0 +1,1071 @@
+# DRAFT (drafted_by: claude-opus; owner must review)
+# ShopNova is a fictional marketplace. Corpus v1, version 1.
+openapi: 3.0.3
+info:
+  title: ShopNova Buyer API
+  version: 1.0.0
+  description: |
+    Buyer-facing API of the fictional ShopNova marketplace: search, cart, coupons, orders,
+    payments, returns and refunds. Amounts are in INR with 2 decimal places.
+
+    Error convention: malformed requests (missing fields, wrong types, pattern failures) return
+    HTTP 400 `VALIDATION_ERROR`. Where an operation lists a specific error code for a violated
+    limit (for example `CART_QTY_OUT_OF_RANGE` for a quantity outside 1 to 10), that code and the
+    HTTP status listed on the operation are returned instead of `VALIDATION_ERROR`.
+servers:
+  - url: https://api.shopnova.example/v1
+tags:
+  - name: search
+  - name: cart
+  - name: coupons
+  - name: orders
+  - name: payments
+  - name: returns
+security:
+  - buyerAuth: []
+paths:
+  /products:
+    get:
+      tags: [search]
+      operationId: searchProducts
+      summary: Search products
+      security: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 100}
+        - name: category
+          in: query
+          schema: {$ref: '#/components/schemas/Category'}
+        - name: minPrice
+          in: query
+          schema: {type: number, minimum: 0, multipleOf: 0.01}
+        - name: maxPrice
+          in: query
+          description: Must be greater than or equal to minPrice when both are given.
+          schema: {type: number, minimum: 0, multipleOf: 0.01}
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [RELEVANCE, PRICE_ASC, PRICE_DESC, NEWEST, RATING]
+            default: RELEVANCE
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 1}
+        - name: pageSize
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+      responses:
+        '200':
+          description: Matching products
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, pageSize, total]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 50
+                    items: {$ref: '#/components/schemas/ProductSummary'}
+                  page: {type: integer, minimum: 1}
+                  pageSize: {type: integer, minimum: 1, maximum: 50}
+                  total: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/ValidationError'}
+
+  /cart:
+    get:
+      tags: [cart]
+      operationId: getCart
+      summary: Get the buyer's cart (prices recalculated)
+      responses:
+        '200':
+          description: Current cart
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Cart'}
+
+  /cart/items:
+    post:
+      tags: [cart]
+      operationId: addCartItem
+      summary: Add an item to the cart (or increase the quantity of an existing line)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sku, sellerId, quantity]
+              properties:
+                sku: {$ref: '#/components/schemas/Sku'}
+                sellerId: {$ref: '#/components/schemas/SellerId'}
+                quantity:
+                  type: integer
+                  minimum: 1
+                  maximum: 10
+                  description: Deal items allow at most 3. The resulting line quantity must also be 1 to 10.
+      responses:
+        '201':
+          description: Item added
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Cart'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '404':
+          description: SKU and seller combination not found or delisted
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProductNotFoundError'}
+        '409':
+          description: Line limit or stock conflict
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code: {type: string, enum: [CART_LINE_LIMIT, CART_INSUFFICIENT_STOCK]}
+        '422':
+          description: Quantity or cart value limit broken
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CartLimitError'}
+
+  /cart/items/{lineItemId}:
+    parameters:
+      - $ref: '#/components/parameters/LineItemId'
+    patch:
+      tags: [cart]
+      operationId: updateCartItem
+      summary: Change the quantity of a cart line
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity]
+              properties:
+                quantity:
+                  type: integer
+                  minimum: 1
+                  maximum: 10
+                  description: Deal items allow at most 3. Use removeCartItem instead of 0.
+      responses:
+        '200':
+          description: Quantity updated
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Cart'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '404': {$ref: '#/components/responses/CartItemNotFound'}
+        '409':
+          description: Not enough stock
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code: {type: string, enum: [CART_INSUFFICIENT_STOCK]}
+        '422':
+          description: Quantity or cart value limit broken
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CartLimitError'}
+    delete:
+      tags: [cart]
+      operationId: removeCartItem
+      summary: Remove a line from the cart
+      responses:
+        '200':
+          description: Line removed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Cart'}
+        '404': {$ref: '#/components/responses/CartItemNotFound'}
+
+  /cart/coupons:
+    post:
+      tags: [coupons]
+      operationId: applyCoupon
+      summary: Apply a coupon code to the cart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  minLength: 1
+                  maxLength: 32
+                  description: >-
+                    Trimmed and converted to uppercase by the server, then validated against
+                    ^[A-Z][A-Z0-9]{5,11}$ (6 to 12 characters, starts with a letter).
+      responses:
+        '200':
+          description: Coupon applied; cart returned with the discount
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Cart'}
+        '400':
+          description: Code does not match the coupon code format
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code: {type: string, enum: [COUPON_INVALID_FORMAT, VALIDATION_ERROR]}
+        '404':
+          description: No coupon with this code
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code: {type: string, enum: [COUPON_NOT_FOUND]}
+        '409':
+          description: Stacking rule broken
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code: {type: string, enum: [COUPON_NOT_STACKABLE]}
+        '422':
+          description: Coupon not eligible for this cart or buyer
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - COUPON_NOT_YET_ACTIVE
+                          - COUPON_EXPIRED
+                          - COUPON_EXHAUSTED
+                          - COUPON_USAGE_LIMIT_REACHED
+                          - COUPON_NOT_APPLICABLE
+                          - COUPON_MIN_ORDER_NOT_MET
+                      details:
+                        type: object
+                        properties:
+                          shortfall:
+                            type: number
+                            exclusiveMinimum: true
+                            minimum: 0
+                            multipleOf: 0.01
+                            description: Only for COUPON_MIN_ORDER_NOT_MET; amount still needed.
+        '429':
+          description: Coupon apply locked for 30 minutes after 10 failed attempts within 15 minutes
+          headers:
+            Retry-After:
+              description: Seconds until the lock ends (at most 1800)
+              schema: {type: integer, minimum: 1, maximum: 1800}
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code: {type: string, enum: [COUPON_RATE_LIMITED]}
+
+  /orders:
+    post:
+      tags: [orders]
+      operationId: placeOrder
+      summary: Place an order from the current cart
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: UUID version 4. Same key and same body within 24 hours returns the original order.
+          schema:
+            type: string
+            format: uuid
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cartVersion, deliveryAddress, paymentMode]
+              properties:
+                cartVersion:
+                  type: integer
+                  minimum: 1
+                  description: Version of the cart summary the buyer last viewed (price-change check).
+                deliveryAddress: {$ref: '#/components/schemas/Address'}
+                paymentMode: {type: string, enum: [PREPAID, COD]}
+                deliverySlot: {$ref: '#/components/schemas/DeliverySlot'}
+                gstDetails: {$ref: '#/components/schemas/GstDetails'}
+      responses:
+        '200':
+          description: Idempotent replay; the original order is returned
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '201':
+          description: Order created (state CREATED for PREPAID, PAID for COD)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '400':
+          description: Missing or invalid Idempotency-Key, or field format errors
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code: {type: string, enum: [IDEMPOTENCY_KEY_MISSING, VALIDATION_ERROR]}
+        '409':
+          description: Conflict with current cart, stock, slot or idempotency state
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - CHECKOUT_OUT_OF_STOCK
+                          - CHECKOUT_PRICE_CHANGED
+                          - CHECKOUT_COUPON_INVALID
+                          - CHECKOUT_SLOT_UNAVAILABLE
+                          - IDEMPOTENCY_KEY_REUSED
+                          - ORDER_IN_PROGRESS
+        '422':
+          description: Place-order precondition not met
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - CHECKOUT_CART_EMPTY
+                          - CHECKOUT_PIN_NOT_SERVICEABLE
+                          - CHECKOUT_ITEM_NOT_SERVICEABLE
+                          - CHECKOUT_SLOT_REQUIRED
+                          - CHECKOUT_INVALID_GSTIN
+                          - CART_VALUE_LIMIT
+                          - PAYMENT_COD_NOT_AVAILABLE
+                      details:
+                        type: object
+                        properties:
+                          reason: {$ref: '#/components/schemas/CodUnavailableReason'}
+
+  /orders/{orderId}:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      tags: [orders]
+      operationId: getOrder
+      summary: Get an order with its state, shipments and payment status
+      responses:
+        '200':
+          description: The order
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '404': {$ref: '#/components/responses/OrderNotFound'}
+
+  /orders/{orderId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      tags: [orders]
+      operationId: cancelOrder
+      summary: Cancel a whole order or selected line items (only before shipment)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  enum: [CHANGED_MIND, ORDERED_BY_MISTAKE, FOUND_BETTER_PRICE, DELIVERY_TOO_LATE, OTHER]
+                comment:
+                  type: string
+                  minLength: 10
+                  maxLength: 250
+                  description: Required when reason is OTHER.
+                lineItemIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  uniqueItems: true
+                  description: Omit to cancel the whole order. All units of each listed line are cancelled.
+                  items: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Cancellation accepted
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '404': {$ref: '#/components/responses/OrderNotFound'}
+        '409':
+          description: Order state does not allow cancellation (SHIPPED, DELIVERED, CANCELLED, RETURNED)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code: {type: string, enum: [ORDER_CANCEL_NOT_ALLOWED]}
+        '422':
+          description: A listed line item cannot be cancelled
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code: {type: string, enum: [ORDER_ITEM_NOT_CANCELLABLE]}
+
+  /orders/{orderId}/address:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    put:
+      tags: [orders]
+      operationId: changeOrderAddress
+      summary: Change the delivery address (CREATED or PAID only, at most 2 times)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Address'}
+      responses:
+        '200':
+          description: Address changed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '404': {$ref: '#/components/responses/OrderNotFound'}
+        '409':
+          description: State or change-count limit
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code: {type: string, enum: [ORDER_ADDRESS_CHANGE_NOT_ALLOWED, ORDER_ADDRESS_CHANGE_LIMIT]}
+        '422':
+          description: New address not acceptable
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code:
+                        type: string
+                        enum: [ORDER_ADDRESS_ZONE_MISMATCH, CHECKOUT_PIN_NOT_SERVICEABLE, PAYMENT_COD_NOT_AVAILABLE]
+                      details:
+                        type: object
+                        properties:
+                          reason: {$ref: '#/components/schemas/CodUnavailableReason'}
+
+  /orders/{orderId}/payments:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      tags: [payments]
+      operationId: initiatePayment
+      summary: Start the first payment attempt for a PREPAID order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PaymentRequest'}
+      responses:
+        '201':
+          description: Attempt created; final status arrives via the order's payment status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentAttempt'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '404': {$ref: '#/components/responses/OrderNotFound'}
+        '409':
+          description: Order not payable now
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code:
+                        type: string
+                        enum: [PAYMENT_ORDER_NOT_PAYABLE, PAYMENT_ALREADY_INITIATED, PAYMENT_WINDOW_EXPIRED]
+        '422': {$ref: '#/components/responses/WalletError'}
+
+  /orders/{orderId}/payments/retry:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      tags: [payments]
+      operationId: retryPayment
+      summary: Retry payment after a FAILED, EXPIRED or VOIDED attempt (at most 3 attempts in total)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PaymentRequest'}
+      responses:
+        '201':
+          description: New attempt created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentAttempt'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '404': {$ref: '#/components/responses/OrderNotFound'}
+        '409':
+          description: Retry not possible
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - PAYMENT_ORDER_NOT_PAYABLE
+                          - PAYMENT_RETRY_NOT_ALLOWED
+                          - PAYMENT_ATTEMPTS_EXHAUSTED
+                          - PAYMENT_WINDOW_EXPIRED
+        '422': {$ref: '#/components/responses/WalletError'}
+
+  /orders/{orderId}/returns:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      tags: [returns]
+      operationId: initiateReturn
+      summary: Request a return (refund or replacement) for delivered units
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReturnRequestInput'}
+      responses:
+        '201':
+          description: Return request created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReturnRequest'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '404': {$ref: '#/components/responses/OrderNotFound'}
+        '409':
+          description: Conflict with order or stock state
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code:
+                        type: string
+                        enum: [RETURN_ORDER_NOT_DELIVERED, RETURN_ALREADY_REQUESTED, RETURN_REPLACEMENT_UNAVAILABLE]
+        '422':
+          description: Return rule broken
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - RETURN_WINDOW_EXPIRED
+                          - RETURN_NOT_ALLOWED_CATEGORY
+                          - RETURN_REASON_NOT_ALLOWED
+                          - RETURN_QTY_EXCEEDS
+                          - RETURN_EVIDENCE_REQUIRED
+                          - RETURN_RESOLUTION_NOT_ALLOWED
+                          - RETURN_REFUND_MODE_NOT_ALLOWED
+                          - RETURN_PICKUP_NOT_SERVICEABLE
+                          - RETURN_PICKUP_DATE_INVALID
+
+  /refunds/{refundId}:
+    parameters:
+      - name: refundId
+        in: path
+        required: true
+        schema: {type: string, pattern: '^RF[0-9]{12}$'}
+    get:
+      tags: [returns]
+      operationId: getRefundStatus
+      summary: Get the status of a refund
+      responses:
+        '200':
+          description: The refund
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Refund'}
+        '404':
+          description: Refund not found
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - type: object
+                    properties:
+                      code: {type: string, enum: [REFUND_NOT_FOUND]}
+
+components:
+  securitySchemes:
+    buyerAuth:
+      type: http
+      scheme: bearer
+
+  parameters:
+    OrderId:
+      name: orderId
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/OrderId'}
+    LineItemId:
+      name: lineItemId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+
+  responses:
+    ValidationError:
+      description: Malformed request
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - type: object
+                properties:
+                  code: {type: string, enum: [VALIDATION_ERROR]}
+    OrderNotFound:
+      description: Order not found or not owned by the buyer
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - type: object
+                properties:
+                  code: {type: string, enum: [ORDER_NOT_FOUND]}
+    CartItemNotFound:
+      description: Line item id not in this cart
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - type: object
+                properties:
+                  code: {type: string, enum: [CART_ITEM_NOT_FOUND]}
+    WalletError:
+      description: Wallet amount not acceptable
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - type: object
+                properties:
+                  code: {type: string, enum: [PAYMENT_WALLET_AMOUNT_INVALID, PAYMENT_WALLET_INSUFFICIENT]}
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string}
+        message: {type: string, maxLength: 200}
+        details: {type: object, additionalProperties: true}
+
+    ProductNotFoundError:
+      allOf:
+        - {$ref: '#/components/schemas/Error'}
+        - type: object
+          properties:
+            code: {type: string, enum: [PRODUCT_NOT_FOUND]}
+
+    CartLimitError:
+      allOf:
+        - {$ref: '#/components/schemas/Error'}
+        - type: object
+          properties:
+            code: {type: string, enum: [CART_QTY_OUT_OF_RANGE, CART_DEAL_QTY_LIMIT, CART_VALUE_LIMIT]}
+
+    Money:
+      type: number
+      minimum: 0
+      multipleOf: 0.01
+
+    Sku:
+      type: string
+      pattern: '^[A-Z0-9-]{8,20}$'
+
+    SellerId:
+      type: string
+      pattern: '^SEL[0-9]{6}$'
+
+    OrderId:
+      type: string
+      pattern: '^ON[0-9]{12}$'
+
+    PinCode:
+      type: string
+      pattern: '^[1-9][0-9]{5}$'
+
+    Category:
+      type: string
+      enum:
+        - ELECTRONICS
+        - LARGE_APPLIANCES
+        - FURNITURE
+        - FASHION
+        - INNERWEAR
+        - HOME_KITCHEN
+        - TOYS_BABY
+        - BEAUTY_PERSONAL_CARE
+        - BOOKS
+        - GROCERY_PERISHABLE
+        - GIFT_CARDS
+        - DIGITAL
+        - GOLD_SILVER_COINS
+
+    ProductSummary:
+      type: object
+      required: [sku, sellerId, title, category, price, inStock]
+      properties:
+        sku: {$ref: '#/components/schemas/Sku'}
+        sellerId: {$ref: '#/components/schemas/SellerId'}
+        title: {type: string, maxLength: 200}
+        category: {$ref: '#/components/schemas/Category'}
+        price: {$ref: '#/components/schemas/Money'}
+        isDeal: {type: boolean, default: false}
+        isSaleEventItem: {type: boolean, default: false}
+        returnable: {type: boolean}
+        inStock: {type: boolean}
+
+    LineItem:
+      type: object
+      required: [lineItemId, sku, sellerId, quantity, unitPrice, available]
+      properties:
+        lineItemId: {type: string, format: uuid}
+        sku: {$ref: '#/components/schemas/Sku'}
+        sellerId: {$ref: '#/components/schemas/SellerId'}
+        category: {$ref: '#/components/schemas/Category'}
+        quantity: {type: integer, minimum: 1, maximum: 10}
+        unitPrice: {$ref: '#/components/schemas/Money'}
+        priceAtAdd: {$ref: '#/components/schemas/Money'}
+        isDeal: {type: boolean}
+        isSaleEventItem: {type: boolean}
+        available: {type: boolean, description: 'False when the line is in the Unavailable section.'}
+        availableQuantity: {type: integer, minimum: 0}
+
+    AppliedCoupon:
+      type: object
+      required: [code, type, discount]
+      properties:
+        code: {type: string, pattern: '^[A-Z][A-Z0-9]{5,11}$'}
+        type: {type: string, enum: [FLAT, PERCENT, FREE_SHIPPING]}
+        stackable: {type: boolean}
+        discount: {$ref: '#/components/schemas/Money'}
+
+    Cart:
+      type: object
+      required: [cartId, version, lineItems, coupons, itemSubtotal]
+      properties:
+        cartId: {type: string, format: uuid}
+        version: {type: integer, minimum: 1}
+        lineItems:
+          type: array
+          maxItems: 50
+          description: Available and unavailable lines; at most 50 distinct line items.
+          items: {$ref: '#/components/schemas/LineItem'}
+        coupons:
+          type: array
+          maxItems: 2
+          description: At most one discount coupon plus, if it is stackable, one FREE_SHIPPING coupon.
+          items: {$ref: '#/components/schemas/AppliedCoupon'}
+        itemSubtotal:
+          allOf:
+            - {$ref: '#/components/schemas/Money'}
+            - maximum: 500000
+        couponDiscount: {$ref: '#/components/schemas/Money'}
+
+    Address:
+      type: object
+      required: [fullName, phone, line1, city, state, pinCode, addressType]
+      properties:
+        fullName: {type: string, minLength: 2, maxLength: 50, pattern: "^[A-Za-z .']+$"}
+        phone: {type: string, pattern: '^[6-9][0-9]{9}$'}
+        line1: {type: string, minLength: 5, maxLength: 100}
+        line2: {type: string, maxLength: 100}
+        landmark: {type: string, maxLength: 60}
+        city: {type: string, minLength: 2, maxLength: 50}
+        state: {type: string, description: 'One of the 36 Indian states and union territories (address service code list).'}
+        pinCode: {$ref: '#/components/schemas/PinCode'}
+        addressType: {type: string, enum: [HOME, WORK, OTHER]}
+
+    DeliverySlot:
+      type: object
+      required: [date, slot]
+      description: Required when the order has a scheduled-delivery item; date is order date + 2 to + 8 days.
+      properties:
+        date: {type: string, format: date}
+        slot: {type: string, enum: [SLOT_08_12, SLOT_12_16, SLOT_16_20]}
+
+    GstDetails:
+      type: object
+      required: [gstin, businessName]
+      properties:
+        gstin:
+          type: string
+          pattern: '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$'
+          description: First two digits are a state code from 01 to 38; others give CHECKOUT_INVALID_GSTIN.
+        businessName: {type: string, minLength: 2, maxLength: 100}
+
+    CodUnavailableReason:
+      type: string
+      enum: [LIMIT_EXCEEDED, PIN_NOT_COD_SERVICEABLE, CATEGORY_EXCLUDED, ACCOUNT_RESTRICTED]
+
+    OrderStatus:
+      type: string
+      enum: [CREATED, PAID, PACKED, SHIPPED, DELIVERED, CANCELLED, RETURNED]
+
+    PaymentStatus:
+      type: string
+      enum: [PENDING, AUTHORISED, CAPTURED, FAILED, EXPIRED, VOIDED, PARTIALLY_REFUNDED, REFUNDED]
+
+    OrderSummary:
+      type: object
+      required: [itemSubtotal, couponDiscount, shippingFee, codFee, orderTotal, amountPayable]
+      properties:
+        itemSubtotal: {$ref: '#/components/schemas/Money'}
+        couponDiscount: {$ref: '#/components/schemas/Money'}
+        shippingFee:
+          type: number
+          enum: [0, 40]
+          description: 40.00 when item subtotal minus coupon discount is below 499.00, else 0.00; 0.00 with FREE_SHIPPING.
+        codFee:
+          type: number
+          enum: [0, 20]
+          description: 20.00 for COD orders whose total before the COD fee is below 1000.00, else 0.00.
+        orderTotal:
+          allOf:
+            - {$ref: '#/components/schemas/Money'}
+            - maximum: 500000
+        walletUsed: {$ref: '#/components/schemas/Money'}
+        amountPayable: {$ref: '#/components/schemas/Money'}
+
+    Shipment:
+      type: object
+      required: [shipmentId, status, lineItemIds]
+      properties:
+        shipmentId: {type: string, pattern: '^SH[0-9]{12}$'}
+        status: {type: string, enum: [CREATED, PAID, PACKED, SHIPPED, DELIVERED, CANCELLED]}
+        lineItemIds:
+          type: array
+          minItems: 1
+          items: {type: string, format: uuid}
+        trackingNumber: {type: string, maxLength: 30}
+        deliveredAt: {type: string, format: date-time}
+
+    Order:
+      type: object
+      required: [orderId, status, paymentMode, paymentStatus, summary, shipments]
+      properties:
+        orderId: {$ref: '#/components/schemas/OrderId'}
+        status: {$ref: '#/components/schemas/OrderStatus'}
+        paymentMode: {type: string, enum: [PREPAID, COD]}
+        paymentStatus: {$ref: '#/components/schemas/PaymentStatus'}
+        paymentAttempts: {type: integer, minimum: 0, maximum: 3}
+        paymentWindowEndsAt:
+          type: string
+          format: date-time
+          description: PREPAID only; 15 minutes after order creation.
+        addressChangesUsed: {type: integer, minimum: 0, maximum: 2}
+        deliveryAddress: {$ref: '#/components/schemas/Address'}
+        deliverySlot: {$ref: '#/components/schemas/DeliverySlot'}
+        gstDetails: {$ref: '#/components/schemas/GstDetails'}
+        summary: {$ref: '#/components/schemas/OrderSummary'}
+        shipments:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/Shipment'}
+        createdAt: {type: string, format: date-time}
+
+    PaymentRequest:
+      type: object
+      required: [method]
+      properties:
+        method:
+          type: string
+          enum: [UPI, CARD, NET_BANKING, WALLET]
+          description: COD is chosen at placeOrder and is not accepted here.
+        walletAmount:
+          type: number
+          minimum: 1
+          multipleOf: 0.01
+          description: >-
+            Optional partial NovaWallet amount. With UPI, CARD or NET_BANKING it must be less than
+            the amount payable; with WALLET it must equal the amount payable. Cannot exceed the
+            wallet balance.
+
+    PaymentAttempt:
+      type: object
+      required: [attemptId, attemptNumber, method, status, amount, expiresAt]
+      properties:
+        attemptId: {type: string, format: uuid}
+        attemptNumber: {type: integer, minimum: 1, maximum: 3}
+        method: {type: string, enum: [UPI, CARD, NET_BANKING, WALLET]}
+        status: {type: string, enum: [PENDING, AUTHORISED, CAPTURED, FAILED, EXPIRED, VOIDED]}
+        amount: {$ref: '#/components/schemas/Money'}
+        walletAmount: {$ref: '#/components/schemas/Money'}
+        expiresAt:
+          type: string
+          format: date-time
+          description: Attempt timeout; UPI 5 minutes, CARD 10 minutes, NET_BANKING 10 minutes, WALLET 1 minute.
+        redirectUrl: {type: string, format: uri}
+
+    ReturnRequestInput:
+      type: object
+      required: [items, reason, resolution, pickup]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [lineItemId, quantity]
+            properties:
+              lineItemId: {type: string, format: uuid}
+              quantity:
+                type: integer
+                minimum: 1
+                maximum: 10
+                description: At most delivered quantity minus units already returned or in an open return.
+        reason:
+          type: string
+          enum: [DAMAGED, DEFECTIVE, WRONG_ITEM, SIZE_FIT_ISSUE, NOT_AS_DESCRIBED, CHANGED_MIND]
+        resolution: {type: string, enum: [REFUND, REPLACEMENT]}
+        refundMode:
+          type: string
+          enum: [ORIGINAL_SOURCE, NOVA_WALLET, BANK_ACCOUNT]
+          description: Ignored for REPLACEMENT. BANK_ACCOUNT only for COD orders; ORIGINAL_SOURCE not for COD orders.
+        bankAccount:
+          type: object
+          description: Required when refundMode is BANK_ACCOUNT.
+          required: [holderName, accountNumber, ifsc]
+          properties:
+            holderName: {type: string, minLength: 2, maxLength: 50}
+            accountNumber: {type: string, pattern: '^[0-9]{9,18}$'}
+            ifsc: {type: string, pattern: '^[A-Z]{4}0[A-Z0-9]{6}$'}
+        comment:
+          type: string
+          maxLength: 500
+          description: Required with at least 20 characters for DEFECTIVE and NOT_AS_DESCRIBED.
+        evidenceImageIds:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          description: 1 to 5 uploaded images (JPEG/PNG, at most 5 MB each); required for DAMAGED, WRONG_ITEM, NOT_AS_DESCRIBED.
+          items: {type: string, format: uuid}
+        pickup:
+          type: object
+          required: [date, slot]
+          properties:
+            date:
+              type: string
+              format: date
+              description: From the day after the request up to 7 days after the request, inclusive.
+            slot: {type: string, enum: [SLOT_09_13, SLOT_13_17, SLOT_17_21]}
+            address: {$ref: '#/components/schemas/Address'}
+
+    ReturnRequest:
+      type: object
+      required: [returnId, orderId, status, resolution]
+      properties:
+        returnId: {type: string, pattern: '^RT[0-9]{12}$'}
+        orderId: {$ref: '#/components/schemas/OrderId'}
+        status:
+          type: string
+          enum: [REQUESTED, PICKUP_SCHEDULED, PICKED_UP, QC_PASSED, QC_FAILED, COMPLETED, CANCELLED]
+        resolution: {type: string, enum: [REFUND, REPLACEMENT]}
+        refundMode: {type: string, enum: [ORIGINAL_SOURCE, NOVA_WALLET, BANK_ACCOUNT]}
+        refundAmount: {$ref: '#/components/schemas/Money'}
+        pickupRefund: {type: boolean, description: 'True when the refund is initiated at pickup, before QC.'}
+        reschedulesUsed: {type: integer, minimum: 0, maximum: 2}
+        pickupAttempts: {type: integer, minimum: 0, maximum: 3}
+        windowEndsAt: {type: string, format: date-time}
+        refundId: {type: string, pattern: '^RF[0-9]{12}$'}
+
+    Refund:
+      type: object
+      required: [refundId, orderId, amount, status, destination, initiatedAt]
+      properties:
+        refundId: {type: string, pattern: '^RF[0-9]{12}$'}
+        orderId: {$ref: '#/components/schemas/OrderId'}
+        returnId: {type: string, pattern: '^RT[0-9]{12}$'}
+        amount:
+          type: number
+          exclusiveMinimum: true
+          minimum: 0
+          multipleOf: 0.01
+        status: {type: string, enum: [INITIATED, PROCESSING, COMPLETED, FAILED]}
+        destination:
+          type: string
+          enum: [ORIGINAL_SOURCE, NOVA_WALLET, BANK_ACCOUNT]
+          description: Becomes NOVA_WALLET when a refund to source still fails after 3 retries.
+        retryCount: {type: integer, minimum: 0, maximum: 3}
+        initiatedAt: {type: string, format: date-time}
+        expectedBy:
+          type: string
+          format: date-time
+          description: NovaWallet 2 hours; UPI 2 business days; net banking 5; card 7; bank account 3.
+        completedAt: {type: string, format: date-time}

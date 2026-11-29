@@ -21,7 +21,7 @@ v3/  held-out deltas
   files/docx    DOCX spec (exercises the docs extra, Phase 1)
 ```
 
-Status (Phase 0): structure plus one seed diagram only. Authoring the corpus is owner-driven work, see `docs/PROGRESS.md`.
+Status: v1 **drafted** (6 feature pages, PRD, glossary, OpenAPI, 3 PUML), all marked `draft` pending owner review, see `v1/README.md`. v2/v3 not started.
 
 PNG rendering: `make plantuml-jar && make bench-render`. Sources are scanned for `!include*` and rendered with
 `PLANTUML_SECURITY_PROFILE=SANDBOX`.
