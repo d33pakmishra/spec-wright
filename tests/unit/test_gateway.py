@@ -274,6 +274,7 @@ def test_usd_budget_cannot_be_enforced_for_an_unpriced_paid_model(tmp_path: Path
     gw = make(FakeBackend([ok()]), tmp_path, CacheMode.OFF, cfg=cfg, budget=Budget(max_usd=0.0001))
     with pytest.raises(BudgetExceededError, match="no price for fake/unpriced"):
         gw.complete_structured("generate", Answer, MSGS)
+    assert len(gw.tracker.records) == 1  # the paid call is accounted for, not lost
 
 
 def test_usd_budget_allows_local_models_and_priced_models(tmp_path: Path) -> None:
@@ -326,3 +327,15 @@ def test_token_estimate_counts_the_schema_for_native_modes(tmp_path: Path) -> No
     cfg = config(profiles={"p": Profile(default="ollama/tiny")})  # num_ctx 1000
     with pytest.raises(ContextOverflowError):
         make(FakeBackend([]), tmp_path, cfg=cfg).complete_structured("generate", Big, MSGS)
+
+
+def test_unpriced_paid_response_is_cached_before_the_run_stops(tmp_path: Path) -> None:
+    """Review #2: the budget error used to fire before cache/record, losing a paid response."""
+    cfg = config(profiles={"p": Profile(default="fake/unpriced")})
+    be = FakeBackend([ok(5)])
+    gw = make(be, tmp_path, CacheMode.AUTO, cfg=cfg, budget=Budget(max_usd=1.0))
+    with pytest.raises(BudgetExceededError):
+        gw.complete_structured("generate", Answer, MSGS, prompt_id="n/v1")
+    assert list((tmp_path / "cache").rglob("*.json")), "paid response must be written to the cache"
+    again = make(FakeBackend([]), tmp_path, CacheMode.REPLAY, cfg=cfg)
+    assert again.complete_structured("generate", Answer, MSGS, prompt_id="n/v1").value == 5

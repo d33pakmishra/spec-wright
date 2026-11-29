@@ -21,6 +21,7 @@ from evals.types import EvalResult
 
 ROOT = Path(__file__).resolve().parent
 RESULTS = ROOT / "results"
+PROVENANCE = ROOT.parent / "bench" / "corpus" / "provenance.yaml"
 SUITE_GROUPS: dict[str, list[str]] = {"smoke": ["puml_parse"], "full": ["puml_parse"]}
 
 
@@ -74,6 +75,7 @@ def summarize(
             for r in results
         },
         "meta": {r.suite: r.meta for r in results},
+        "corpus_provenance": yaml.safe_load(PROVENANCE.read_text(encoding="utf-8")),
     }
 
 
@@ -109,6 +111,7 @@ def main(argv: list[str] | None = None) -> int:
     summary = summarize(results, run_id, args.suite, failures)
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
     print(format_table(summary))
+    print(f"\ncaveat: {summary['corpus_provenance']['required_caveat'].strip()}")
     print(f"\nwrote {out_dir}/summary.json")
     for f in failures:
         print(f"GATE FAIL: {f}", file=sys.stderr)

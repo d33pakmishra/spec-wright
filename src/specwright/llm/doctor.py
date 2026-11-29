@@ -107,6 +107,12 @@ def warnings(rows: list[DoctorRow]) -> list[str]:
             f"judge and generate share {gen.model}: eval scores will be circular. "
             "Set a judge from a different family before reporting results."
         )
+    elif judge.model in {r.model for r in rows if r.task != "judge"}:
+        clash = sorted(r.task for r in rows if r.task != "judge" and r.model == judge.model)
+        out.append(
+            f"judge {judge.model} is also used for {', '.join(clash)}: the pipeline must never "
+            "call the model that judges it (§0A.2)"
+        )
     elif provider_of(gen.model) == provider_of(judge.model):
         out.append(
             f"judge and generate are both {provider_of(gen.model)}: prefer a different family"

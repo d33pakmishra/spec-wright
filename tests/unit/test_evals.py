@@ -184,6 +184,9 @@ def test_smoke_run_writes_summary_and_passes(
     summary = json.loads((tmp_path / "t1" / "summary.json").read_text())
     assert summary["passed"] is True
     assert "puml_parse" in summary["suites"]
+    prov = summary["corpus_provenance"]  # ADR 0003: results must carry the corpus caveat
+    assert prov["same_family_as_frontier_generator"] is True
+    assert "optimistic" in prov["required_caveat"]
     assert (tmp_path / "t1" / "puml_parse.jsonl").exists()
 
 

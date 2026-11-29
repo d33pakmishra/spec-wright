@@ -256,30 +256,33 @@ class Gateway:
         self.tracker.check_budget()
         limiter = self._limiter(req.model, self.resolver.capabilities(req.model).rpm)
         raw = self._with_backoff(req, limiter)
-        cost = self._cost_of(req, raw)
+        cost, unpriced = self._cost_of(req, raw)
         self.cache.put(
             key, replace(raw, cost_usd=cost, model=req.model), task=task, prompt_id=prompt_id
         )
         idx = self._record(
             task, req.model, raw, self._clock() - t0, False, attempt, fallback, cost=cost
         )
-        return raw, idx
-
-    def _cost_of(self, req: BackendRequest, raw: RawCompletion) -> float:
-        """Provider cost, else the models.yaml price table. A $ ceiling cannot be enforced for a
-        paid model with no known price, so that fails instead of silently reading as $0."""
-        if raw.cost_usd is not None:
-            return raw.cost_usd
-        if req.model in self.config.prices:
-            return price_usd(
-                self.config.prices, req.model, raw.prompt_tokens, raw.completion_tokens
-            )
-        if self.tracker.budget.max_usd and not is_local(req.model, req.api_base):
+        if unpriced:
+            # the call already happened: keep and cache its result, then stop the run
             raise BudgetExceededError(
                 f"cannot enforce max_usd: no price for {req.model} (provider returned none). "
-                "Add it under `prices:` in models.yaml, or budget by max_tokens instead."
+                "The response was recorded; add the model under `prices:` in models.yaml, "
+                "or budget by max_tokens instead."
             )
-        return 0.0
+        return raw, idx
+
+    def _cost_of(self, req: BackendRequest, raw: RawCompletion) -> tuple[float, bool]:
+        """``(usd, unpriced)``. Provider cost, else the models.yaml price table. A $ ceiling
+        cannot be enforced for a paid model with no known price, so that is flagged (not read as
+        $0); local models are free."""
+        if raw.cost_usd is not None:
+            return raw.cost_usd, False
+        if req.model in self.config.prices:
+            usd = price_usd(self.config.prices, req.model, raw.prompt_tokens, raw.completion_tokens)
+            return usd, False
+        unpriced = bool(self.tracker.budget.max_usd) and not is_local(req.model, req.api_base)
+        return 0.0, unpriced
 
     def _with_backoff(self, req: BackendRequest, limiter: RateLimiter) -> RawCompletion:
         delay = 1.0

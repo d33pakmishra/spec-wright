@@ -18,12 +18,12 @@ profiles:
     default: deepseek/deepseek-chat          # VERIFY
     vision: gemini/gemini-2.5-flash          # VERIFY
     cheap: groq/llama-3.3-70b-versatile      # VERIFY
-    judge: gemini/gemini-2.5-flash           # VERIFY
+    judge: openai/gpt-5-mini                 # VERIFY: not used by any pipeline task (§0A.2)
   free:
     default: gemini/gemini-2.5-flash         # VERIFY
     vision: gemini/gemini-2.5-flash          # VERIFY
     cheap: groq/llama-3.3-70b-versatile      # VERIFY
-    judge: groq/llama-3.3-70b-versatile      # VERIFY: different family from the Gemini generator
+    judge: mistral/mistral-small-latest      # VERIFY: a model the pipeline never calls (§0A.2)
     fallbacks: [cerebras/llama-3.3-70b, openrouter/meta-llama/llama-3.3-70b-instruct:free]  # VERIFY
   local:
     default: ollama/qwen2.5:14b              # VERIFY

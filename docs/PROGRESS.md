@@ -1,10 +1,13 @@
 # Progress / handoff
 
 ## Current phase
-**Phase 0: awaiting independent re-review.** Review #1 (Opus) returned NOT COMPLETE (see "Review log").
-Both blockers are now addressed: B2 (network in tests) is fixed, and B1 (corpus v1) is drafted
-(Claude Opus, `draft: true`, documented deviation from §0A.1 in ADR 0003). Phase 0 is only complete
-when a fresh Opus review says so, and then the owner corrects the corpus drafts. Phase 1 must not start before that.
+**Phase 0: COMPLETE.** Independent Opus review #2 returned COMPLETE with no blocking issues (review #1 had
+returned NOT COMPLETE; see "Review log"). Accept criteria: `make test` green (154 tests), `make eval-smoke`
+writes a summary and gates on non-zero data, corpus v1 committed (agent draft, `draft: true`, ADR 0003).
+The three bugs review #2 found were fixed after its sign-off (fingerprint `!=`, budget-after-call, judge/pipeline
+collision) and are covered by tests; that last commit was not re-reviewed.
+**Phase 1 may start**, with the follow-ups listed under "Next 3 tasks". The owner still needs to correct the corpus
+drafts; that is not a Phase 0 blocker.
 
 ## Done in Phase 0
 - Repo skeleton: `uv` + Python 3.12, ruff, mypy (strict, whole repo), pytest + hypothesis + syrupy,
@@ -19,7 +22,7 @@ when a fresh Opus review says so, and then the owner corrects the corpus drafts.
 - `evals/`: runner (`python -m evals.run`), result types with k/n + Wilson CI, `stats.py`
   (Wilson, bootstrap, exact McNemar, paired bootstrap), frozen dev/test split guard + test-split log,
   gold loader (draft items excluded from metrics), `compare.py`, `thresholds.yaml`, stub PUML suite.
-- `bench/`: corpus folder layout (v1/v2/v3), one seed PUML , gold templates (all empty, `draft: true`),
+- `bench/`: corpus folder layout (v1/v2/v3), three draft PUML diagrams + PNGs, gold templates (all empty, `draft: true`),
   frozen `split.yaml`, `render_puml.py` (include scan + SANDBOX profile + PNG check), `fetch_plantuml.py`.
 - `ingest/puml/`: `security.py` (rejects `!include*` / `!import`) and a STUB state-diagram parser.
 - CI (`.github/workflows/ci.yml`): lint, test, eval-smoke, bench-render.
@@ -34,7 +37,7 @@ when a fresh Opus review says so, and then the owner corrects the corpus drafts.
 - `LiteLLMBackend` is untested against live providers (only its kwargs builder is unit-tested).
 - Extras `specwright[docs,vision,api,mcp]` are not defined yet; they are added in the phase that needs them.
 - Prompt freezing: `prompts/frozen.json` + a test exist but there is no `make` target to freeze yet.
-- Verified in GitHub Actions only (not in the dev container): the PlantUML jar render (`bench-render` job: sha1-verified jar, SANDBOX profile, PNG magic check, `--check` mode so nothing is written). Docker render path is untested. CI actions are pinned to major tags, not SHAs.
+- Verified in GitHub Actions only (not in the dev container): the PlantUML jar render (`bench-render` job: checksum-verified jar (sha256, sha1 fallback, retries flaky checksum 404s), SANDBOX profile, PNG magic check, `--check` mode so nothing is written). Docker render path is untested. CI actions are pinned to major tags, not SHAs.
 - Lesson: bench tools must be run as `python -m bench.tools.<name>`; running by path breaks the `bench` import (caught by CI, regression test added).
 
 ## Decisions
@@ -72,13 +75,33 @@ Known and deliberately not changed: the grammar-constrained rung is still folded
 landed as one large commit (process: later phases get one capability per commit/PR); the default `$` budget
 is unlimited unless `SPECWRIGHT_MAX_USD` is set (nothing loads `.env` yet).
 
+**Opus review #2: COMPLETE (no blockers).** Verified: no network in tests (audit-hook probe), gates, replay,
+scanner, split guard, gateway fixes, corpus consistency (59 error codes map to identical HTTP statuses in md and
+OpenAPI), PNGs byte-identical to a fresh render, gold still empty, spec files unmodified, CI green on 9c26707.
+Its findings, now fixed: `!=` still collapsed to `=` in fingerprints (my earlier "fixed" claim was wrong);
+the unpriced-model budget error fired *after* the paid call and discarded the response (now cached and
+recorded first); free/budget judges equalled the `cheap`/`vision` models (`doctor` now warns and the shipped
+config is fixed, with a test over every profile). Added: `bench/corpus/provenance.yaml` is copied into every
+eval summary (enforces the ADR 0003 caveat), a corpus hygiene test (brand denylist, draft markers, review-aid
+README not ingested).
+Open, owner-to-fix corpus ambiguities from review #2 (fix when correcting the drafts): "amount payable" is
+circular between glossary/checkout and payments (wallet bounds); payment window vs attempts still PENDING or
+AUTHORISED at expiry; coupon code length (API `maxLength 32` -> 400 vs markdown -> `COUPON_INVALID_FORMAT`);
+two parallel `Pending -> Captured` edges in the payment diagram (decide the gold-graph convention first);
+smaller ones (pickup-refund "fewer than 3 requests", per-order vs per-shipment OTP, per-line cancellation and
+coupon restore, flows without an API operation). Lakh grouping `₹5,00,000` normalises to `5 00000`.
+Deferred follow-ups (not blockers): CI check that committed PNGs match their PUML; pin the PlantUML digest in the
+repo instead of taking it from the same host; homoglyph/ZWSP handling in `wrap_untrusted`; DNS is not blocked by
+the test socket guard; `litellm_backend` imports litellm without setting the bundled-map env var; suites receive
+`{"split"}` but no reason for test-split gold.
+
 ## Open questions for the owner
 1. **Package name.** `specwright` is **already taken on PyPI**. Pick a name before the first public push
    (`pyproject.toml` has a placeholder comment). GitHub repo is `spec-wright`.
 2. **Licence** for code (none chosen) and for the corpus (CC-BY-4.0 intended).
 3. **Model IDs** in `models.yaml` marked `VERIFY` (Gemini, Groq, DeepSeek, OpenAI judge, Ollama tags):
    run `specwright doctor --probe` with your keys and fix them. Only the Anthropic IDs come from the environment.
-4. **Judge model** for the local profile (currently shares the generator; `doctor` warns).
+4. **Judge model**: the local profile has none on purpose (7-8B models are not judges); judged metrics need another profile's judge. Free/budget judges (`mistral-small`, `gpt-5-mini`) are `VERIFY` guesses.
 5. **Correct the corpus v1 drafts** (every file is `draft: true`) and flip the flag. Test-split gold stays hand-written by you.
 
 ## Needs your input: golden labels (I will not fabricate these)
@@ -90,8 +113,13 @@ In `bench/gold/`, all templates are empty. Suggested order (REVIEW #1; dev split
    `judge_calibration.jsonl`. **Test-split** gold (payments, order-management, checkout) is written by you
    without looking at pipeline output. Quote state names in YAML (`"On"`, `"Off"`).
 
-## Next 3 tasks (Phase 1, start only when Phase 0 is accepted)
-1. Local-folder connector + Markdown/OpenAPI parsers + chunker + SQLite store (formats in the §0A.12 order).
-2. Real PUML Lark parser (state + activity first), reusing `ingest/puml/security.py`; replace the stub and
-   keep the stub's fixtures as regression tests.
+## Next 3 tasks (Phase 1)
+1. **Finish corpus v1 to what Phase 1's Accept needs** (PLAN §0A.12 keeps the original Phase 0-3 scope):
+   Confluence-export pages (HTML/XML), the DOCX spec and `existing_tests.xlsx`, plus `.specwrightignore`-style
+   ingest config. This is a planning gap review #2 found: none of it is drafted yet. Sequence/flowchart PNGs,
+   wireframes, v2/v3 deltas (>= 10 cosmetic/no-op) and adversarial pages follow, drafted deliberately.
+2. Local-folder connector + Markdown (strip front matter) / OpenAPI parsers + chunker + SQLite store
+   (formats in the §0A.12 order), then the real PUML Lark parser (state + activity first) reusing
+   `ingest/puml/security.py`; replace the stub and keep its fixtures as regression tests.
 3. Install `testsmith`, run it on one corpus feature, write `docs/prior-art.md` (§0B.4, due before Phase 2).
+Process: one capability per commit/PR from here on.

@@ -21,6 +21,7 @@ _PUNCT = re.compile(r"[^\w\s%+\-./₹$€£<>=≤≥≠]", re.UNICODE)
 def _normalize_once(text: str) -> str:
     t = unicodedata.normalize("NFKC", text).casefold()
     t = _THOUSANDS.sub("", t)  # 50,000 == 50000
+    t = t.replace("!=", "≠")  # keep "not equal" distinct from "equal"
     t = _BANG.sub(" ", t)
     t = _PUNCT.sub(" ", t)
     t = _WS.sub(" ", t).strip()

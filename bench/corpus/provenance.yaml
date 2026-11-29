@@ -1,0 +1,11 @@
+# Corpus provenance. Copied into every eval summary so a result cannot be quoted without it
+# (ADR 0003: PLAN §0A.1 requires a drafting family different from the generator; v1 deviates).
+corpus: shopnova-v1
+drafted_by: claude-opus
+generator_family_in_frontier_profile: anthropic
+same_family_as_frontier_generator: true
+adr: docs/adr/0003-corpus-drafted-by-claude-opus.md
+required_caveat: >-
+  Corpus v1 was drafted by a Claude model; Claude generator rows may be optimistic. Report non-Claude
+  generator rows (free/budget profiles) next to them.
+owner_corrected: false
