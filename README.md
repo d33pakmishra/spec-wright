@@ -1,6 +1,6 @@
 # Specwright (placeholder name)
 
-> **Status: Phase 0 (foundations and eval scaffolding).** Nothing here generates tests yet. See [`docs/PROGRESS.md`](docs/PROGRESS.md).
+> **Status: Phase 1 (ingestion and retrieval).** Documents are ingested and searchable; nothing generates tests yet. See [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 Specwright reads software documentation (Markdown / Confluence-style pages, PlantUML diagrams, OpenAPI specs, existing tests) and produces a **Test Design Specification**, **traceable test cases**, and **maintenance changesets** when the docs change. LLMs handle understanding; deterministic code handles combinatorics (boundary values, partitions, state-transition coverage). Every claim cites its source, and every design decision is meant to be backed by a measured eval, not an assertion.
 
@@ -15,6 +15,9 @@ make lint         # ruff + mypy
 make eval-smoke   # deterministic smoke eval, writes evals/results/<run>/summary.json
 uv run specwright doctor          # show provider/model/capability table (add --probe for live pings)
 make plantuml-jar && make bench-render   # render bench PUML to PNG (needs Java)
+make synth                         # deterministic multi-format synthetic corpus -> bench/synthetic/
+uv run specwright init && uv run specwright ingest   # ingest the configured sources (incremental)
+uv run specwright search "cash on delivery limit"    # hybrid BM25 + dense (RRF) search
 ```
 
 ## Prior art
