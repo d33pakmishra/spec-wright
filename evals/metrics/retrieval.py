@@ -22,7 +22,7 @@ def reciprocal_rank(ranked: Sequence[str], relevance: Mapping[str, int]) -> floa
 
 def ndcg_at_k(ranked: Sequence[str], relevance: Mapping[str, int], k: int) -> float:
     def dcg(grades: Sequence[int]) -> float:
-        return sum((2**g - 1) / math.log2(i + 2) for i, g in enumerate(grades))
+        return float(sum((2**g - 1) / math.log2(i + 2) for i, g in enumerate(grades)))
 
     ideal = sorted((g for g in relevance.values() if g > 0), reverse=True)[:k]
     if not ideal:
