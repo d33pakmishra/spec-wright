@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,18 @@ from specwright.llm.types import TASK_CLASSES, StructuredMode
 
 FALLBACK_EMBED_MODEL = "fastembed/BAAI/bge-small-en-v1.5"
 LOCAL_PREFIXES = ("ollama", "ollama_chat", "vllm", "lm_studio", "llamafile", "hosted_vllm")
+
+
+OPTIONAL_TASKS = frozenset({"judge", "vision"})
+
+
+class TaskNotConfiguredError(KeyError):
+    """An optional task class (judge, vision) has no model in this profile. For vision the image
+    pipeline falls back to OCR-only; the judge is simply unavailable (PLAN §3A.3, §0A.2)."""
+
+    def __init__(self, task: str) -> None:
+        super().__init__(f"no model configured for optional task {task!r} in this profile")
+        self.task = task
 
 
 class ModelCapabilities(BaseModel):
@@ -57,7 +70,14 @@ class Profile(BaseModel):
             raise KeyError(f"unknown task class {task!r}")
         if task == "embed":
             return self.embed or FALLBACK_EMBED_MODEL
-        return str(getattr(self, task) or self.default)
+        configured = getattr(self, task)
+        if task in OPTIONAL_TASKS:
+            # never silently reuse the generator as judge (circular, PLAN §0A.2) or a text-only
+            # default as the vision model: degrade explicitly instead
+            if not configured:
+                raise TaskNotConfiguredError(task)
+            return str(configured)
+        return str(configured or self.default)
 
 
 class Price(BaseModel):
@@ -96,8 +116,15 @@ def provider_of(model: str) -> str:
     return model.split("/", 1)[0] if "/" in model else "openai"
 
 
-def is_local(model: str) -> bool:
-    return provider_of(model) in LOCAL_PREFIXES
+def is_local(model: str, api_base: str | None = None) -> bool:
+    """Local server: by provider prefix, or any model pointed at a loopback/LAN ``api_base``
+    (llama.cpp / LM Studio are often addressed as ``openai/...``)."""
+    if provider_of(model) in LOCAL_PREFIXES:
+        return True
+    if api_base:
+        host = api_base.split("://", 1)[-1].split("/", 1)[0].split(":", 1)[0]
+        return host in {"localhost", "127.0.0.1", "0.0.0.0", "::1", "host.docker.internal"}  # noqa: S104
+    return False
 
 
 LiteLLMInfo = Callable[[str], Mapping[str, Any] | None]
@@ -105,6 +132,9 @@ LiteLLMInfo = Callable[[str], Mapping[str, Any] | None]
 
 def _litellm_info(model: str) -> Mapping[str, Any] | None:  # pragma: no cover - needs litellm data
     try:
+        # use the cost map bundled with the package: never fetch it from GitHub (AGENTS: no
+        # network in tests; also makes capability data reproducible)
+        os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
         import litellm
 
         litellm.suppress_debug_info = True  # it prints 'Provider List' noise for unknown models

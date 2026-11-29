@@ -10,7 +10,13 @@ from typing import Literal
 from pydantic import BaseModel
 
 from specwright.llm.gateway import Gateway
-from specwright.llm.profiles import CapabilityResolver, ModelsConfig, is_local, provider_of
+from specwright.llm.profiles import (
+    CapabilityResolver,
+    ModelsConfig,
+    TaskNotConfiguredError,
+    is_local,
+    provider_of,
+)
 from specwright.llm.prompts import PromptStore
 from specwright.llm.types import TASK_CLASSES
 
@@ -26,6 +32,7 @@ KEY_ENV = {
     "together_ai": "TOGETHERAI_API_KEY",
     "fireworks_ai": "FIREWORKS_AI_API_KEY",
 }
+NOT_CONFIGURED = "(not configured)"
 LOCAL_OR_AMBIENT = {"fastembed", "azure", "bedrock", "vertex_ai"}
 
 
@@ -64,7 +71,11 @@ def build_report(
     prof = config.profile(profile)
     rows: list[DoctorRow] = []
     for task in TASK_CLASSES:
-        model = prof.model_for(task)
+        try:
+            model = prof.model_for(task)
+        except TaskNotConfiguredError:
+            rows.append(DoctorRow(task, NOT_CONFIGURED, "n/a", "-", False, 0, True))
+            continue
         caps = resolver.capabilities(model)
         rows.append(
             DoctorRow(
@@ -84,8 +95,14 @@ def warnings(rows: list[DoctorRow]) -> list[str]:
     """Config smells that silently undermine eval validity (PLAN §0A.2, §3A.2)."""
     by_task = {r.task: r for r in rows}
     out: list[str] = []
-    gen, judge = by_task["generate"], by_task["judge"]
-    if gen.model == judge.model:
+    gen, judge, vision = by_task["generate"], by_task["judge"], by_task["vision"]
+    if vision.model == NOT_CONFIGURED:
+        out.append("no vision model: images fall back to OCR-only with low confidence (§3A.3)")
+    if judge.model == NOT_CONFIGURED:
+        out.append(
+            "no judge configured: judged metrics are unavailable (never reuse the generator)"
+        )
+    elif gen.model == judge.model:
         out.append(
             f"judge and generate share {gen.model}: eval scores will be circular. "
             "Set a judge from a different family before reporting results."
@@ -104,7 +121,12 @@ def probe(gateway: Gateway, rows: list[DoctorRow], prompts: PromptStore) -> list
     seen: dict[str, str] = {}
     out: list[DoctorRow] = []
     for row in rows:
-        if row.task == "embed" or row.key.startswith(("MISSING", "unknown")) or not row.num_ctx_ok:
+        if (
+            row.task == "embed"
+            or row.model == NOT_CONFIGURED
+            or row.key.startswith(("MISSING", "unknown"))
+            or not row.num_ctx_ok
+        ):
             out.append(_with(row, "skipped"))
             continue
         if row.model not in seen:

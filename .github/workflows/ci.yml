@@ -34,7 +34,7 @@ jobs:
       - run: uv sync --locked
       - name: Unit + integration tests (no network; schemas/ freshness is a test)
         run: uv run pytest --cov --cov-report=term-missing:skip-covered
-      - name: Prompt immutability + gold validity
+      - name: Gold-file validity (prompt immutability runs inside pytest)
         run: uv run python -m evals.gold_check
 
   eval-smoke:

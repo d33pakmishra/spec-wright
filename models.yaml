@@ -23,10 +23,12 @@ profiles:
     default: gemini/gemini-2.5-flash         # VERIFY
     vision: gemini/gemini-2.5-flash          # VERIFY
     cheap: groq/llama-3.3-70b-versatile      # VERIFY
+    judge: groq/llama-3.3-70b-versatile      # VERIFY: different family from the Gemini generator
     fallbacks: [cerebras/llama-3.3-70b, openrouter/meta-llama/llama-3.3-70b-instruct:free]  # VERIFY
   local:
     default: ollama/qwen2.5:14b              # VERIFY
-    vision: ollama/qwen2.5vl:7b              # VERIFY (7-8B VLMs are not used for diagram extraction)
+    # no vision/judge on purpose: 7-8B VLMs miss edges and guards, and small models are not judges
+    # (PLAN §0A.11). Images fall back to OCR-only; judged metrics need another profile's judge.
     cheap: ollama/qwen2.5:3b                 # VERIFY
 
 # Capability overrides. Local servers MUST set num_ctx explicitly (Ollama truncates silently).
@@ -39,13 +41,6 @@ models:
     concurrency: 1
   ollama/qwen2.5:3b:
     structured: json_schema
-    context_window: 32768
-    num_ctx: 8192
-    max_output: 2048
-    concurrency: 1
-  ollama/qwen2.5vl:7b:
-    structured: json_schema
-    vision: true
     context_window: 32768
     num_ctx: 8192
     max_output: 2048

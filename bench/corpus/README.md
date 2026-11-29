@@ -3,7 +3,7 @@
 A **fictional** e-commerce marketplace used as a public, versioned benchmark (PLAN §8.1).
 
 Rules (AGENTS.md, PLAN §0A.1):
-- **No real brand names, logos, screenshots or company data.** Never write "Flipkart-style", "Amazon-like", etc.
+- **No real brand names, logos, screenshots or company data.** Never name or imitate a real marketplace or brand.
 - Licence of corpus content: CC-BY-4.0 (owner to confirm; see `docs/PROGRESS.md`).
 - LLM-assisted drafting is allowed, then hand-corrected by the owner. Drafts must come from a *different
   model family* than the one used for generation, and must be marked `draft` until corrected.

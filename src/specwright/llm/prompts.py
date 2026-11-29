@@ -30,6 +30,8 @@ from specwright.llm.types import Message
 
 _VERSION_FILE = re.compile(r"^v(\d+)\.md$")
 _PLACEHOLDER = re.compile(r"\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}")
+# any open/close form of our delimiter, in any case, with stray spaces: neutralised in payloads
+_TAG_LIKE = re.compile(r"<(\s*/?\s*untrusted_data)", re.IGNORECASE)
 _SECTION = re.compile(r"^##\s+(system|user)\s*$", re.MULTILINE)
 
 UNTRUSTED_NOTICE = (
@@ -80,7 +82,7 @@ class Prompt:
 
 def wrap_untrusted(label: str, text: str) -> str:
     """Delimit untrusted text. The closing tag is neutralised so content cannot break out."""
-    safe = text.replace("</untrusted_data", "<\\/untrusted_data")
+    safe = _TAG_LIKE.sub(lambda m: "<\\" + m.group(1), text)
     return f'<untrusted_data name="{label}">\n{safe}\n</untrusted_data>'
 
 

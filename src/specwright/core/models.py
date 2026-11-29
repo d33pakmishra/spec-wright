@@ -364,7 +364,10 @@ class Scope(SpecModel):
 class RunOptions(SpecModel):
     techniques: list[Technique] | None = None
     formats: list[str] = Field(default_factory=lambda: ["md", "json"])
-    max_cases: int = Field(default=60, ge=1)
+    # §0A.4: the case count comes from technique math. A cap is optional and is applied by an
+    # explicit policy that logs every dropped case; it is never a silent truncation.
+    max_cases: int | None = Field(default=None, ge=1)
+    prioritization: Literal["p1_first_then_two_value_bva"] = "p1_first_then_two_value_bva"
     include_existing_suite: bool = True
     require_approval: bool = True
     dry_run: bool = False

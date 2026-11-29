@@ -21,10 +21,23 @@
           "type": "boolean"
         },
         "max_cases": {
-          "default": 60,
-          "minimum": 1,
-          "title": "Max Cases",
-          "type": "integer"
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Cases"
+        },
+        "prioritization": {
+          "const": "p1_first_then_two_value_bva",
+          "default": "p1_first_then_two_value_bva",
+          "title": "Prioritization",
+          "type": "string"
         },
         "require_approval": {
           "default": true,

@@ -31,6 +31,7 @@ from specwright.llm.types import (
     Backend,
     BackendError,
     BackendRequest,
+    BudgetExceededError,
     ContextOverflowError,
     Message,
     RawCompletion,
@@ -92,6 +93,7 @@ class Gateway:
         self._count = token_counter
         self._sleep, self._clock = sleep, clock
         self._limiters: dict[str, RateLimiter] = {}
+        self._mode_idx: dict[str, int] = {}  # per-model ladder position, remembered across calls
 
     # ------------------------------------------------------------------ public API
 
@@ -139,7 +141,7 @@ class Gateway:
         caps = self.resolver.capabilities(model)
         json_schema = schema.model_json_schema()
         out_tokens = min(max_tokens or caps.max_output, caps.max_output)
-        mode_idx = LADDER.index(caps.structured)
+        mode_idx = max(LADDER.index(caps.structured), self._mode_idx.get(model, 0))
         convo = list(messages)
         last_error = ""
 
@@ -150,18 +152,19 @@ class Gateway:
                     model, caps, mode, convo, json_schema, schema.__name__, out_tokens, temperature
                 )
                 try:
-                    raw = self._call(request, task, prompt_id, attempt, is_fallback)
+                    raw, rec_index = self._call(request, task, prompt_id, attempt, is_fallback)
                     break
                 except UnsupportedModeError:
                     if mode_idx + 1 >= len(LADDER):
                         raise
                     mode_idx += 1
+                    self._mode_idx[model] = mode_idx
 
             try:
                 parsed = schema.model_validate(parse_json_object(raw.text))
             except (ValidationError, ValueError) as exc:
                 last_error = _short_error(exc)
-                self._mark_invalid()
+                self._mark_invalid(rec_index)
                 convo = [
                     *convo,
                     {"role": "assistant", "content": raw.text},
@@ -196,14 +199,17 @@ class Gateway:
                 {**msgs[-1], "content": msgs[-1]["content"] + "\n\n" + schema_prompt(json_schema)},
             ]
         need = (self._count(model, msgs) if self._count else estimate_tokens(msgs)) + max_tokens
+        if mode in (StructuredMode.JSON_SCHEMA, StructuredMode.TOOL_CALLING):
+            need += math.ceil(len(json.dumps(json_schema)) / 3.2)  # schema is sent natively
         limit = caps.effective_context
         if need > limit:
             raise ContextOverflowError(
                 f"{model}: prompt+output needs ~{need} tokens but context is {limit}. "
                 "Local models truncate silently, so Specwright fails instead."
             )
-        num_ctx = caps.num_ctx if (caps.num_ctx or is_local(model)) else None
-        if is_local(model) and num_ctx is None:
+        local = is_local(model, caps.api_base)
+        num_ctx = caps.num_ctx if (caps.num_ctx or local) else None
+        if local and num_ctx is None:
             raise ContextOverflowError(
                 f"{model}: local models need an explicit num_ctx in models.yaml"
             )
@@ -220,36 +226,60 @@ class Gateway:
         )
 
     def _limiter(self, model: str, caps_rpm: int | None) -> RateLimiter:
-        key = model.split("/", 1)[0]
+        key = model  # per model: free-tier RPM caps differ between models of one provider
         if key not in self._limiters:
             self._limiters[key] = RateLimiter(caps_rpm, clock=self._clock, sleep=self._sleep)
         return self._limiters[key]
 
     def _call(
         self, req: BackendRequest, task: str, prompt_id: str | None, attempt: int, fallback: bool
-    ) -> RawCompletion:
+    ) -> tuple[RawCompletion, int]:
         key = request_key(req, task, prompt_id)
         t0 = self._clock()
         hit = self.cache.get(key)
         if hit is not None:
-            self._record(task, req.model, hit, 0.0, True, attempt, fallback, cost=0.0)
-            return hit
+            idx = self._record(
+                task,
+                req.model,
+                hit,
+                0.0,
+                True,
+                attempt,
+                fallback,
+                cost=0.0,
+                recorded=hit.cost_usd or 0.0,
+            )
+            return hit, idx
         if not self.cache.allows_live:
             raise self.cache.miss(key, task=task, prompt_id=prompt_id, model=req.model)
 
         self.tracker.check_budget()
         limiter = self._limiter(req.model, self.resolver.capabilities(req.model).rpm)
         raw = self._with_backoff(req, limiter)
-        cost = (
-            raw.cost_usd
-            if raw.cost_usd is not None
-            else price_usd(self.config.prices, req.model, raw.prompt_tokens, raw.completion_tokens)
-        )
+        cost = self._cost_of(req, raw)
         self.cache.put(
             key, replace(raw, cost_usd=cost, model=req.model), task=task, prompt_id=prompt_id
         )
-        self._record(task, req.model, raw, self._clock() - t0, False, attempt, fallback, cost=cost)
-        return raw
+        idx = self._record(
+            task, req.model, raw, self._clock() - t0, False, attempt, fallback, cost=cost
+        )
+        return raw, idx
+
+    def _cost_of(self, req: BackendRequest, raw: RawCompletion) -> float:
+        """Provider cost, else the models.yaml price table. A $ ceiling cannot be enforced for a
+        paid model with no known price, so that fails instead of silently reading as $0."""
+        if raw.cost_usd is not None:
+            return raw.cost_usd
+        if req.model in self.config.prices:
+            return price_usd(
+                self.config.prices, req.model, raw.prompt_tokens, raw.completion_tokens
+            )
+        if self.tracker.budget.max_usd and not is_local(req.model, req.api_base):
+            raise BudgetExceededError(
+                f"cannot enforce max_usd: no price for {req.model} (provider returned none). "
+                "Add it under `prices:` in models.yaml, or budget by max_tokens instead."
+            )
+        return 0.0
 
     def _with_backoff(self, req: BackendRequest, limiter: RateLimiter) -> RawCompletion:
         delay = 1.0
@@ -275,7 +305,8 @@ class Gateway:
         fallback: bool,
         *,
         cost: float,
-    ) -> None:
+        recorded: float = 0.0,
+    ) -> int:
         self.tracker.add(
             CallRecord(
                 task=task,
@@ -288,12 +319,14 @@ class Gateway:
                 attempt=attempt,
                 valid=True,
                 fallback=fallback,
+                recorded_usd=recorded,
             )
         )
+        return len(self.tracker.records) - 1
 
-    def _mark_invalid(self) -> None:
-        last = self.tracker.records[-1]
-        self.tracker.records[-1] = replace(last, valid=False)
+    def _mark_invalid(self, index: int) -> None:
+        """Flag *this call's* record (by index, so a shared tracker cannot misattribute it)."""
+        self.tracker.records[index] = replace(self.tracker.records[index], valid=False)
 
 
 def _short_error(exc: Exception) -> str:

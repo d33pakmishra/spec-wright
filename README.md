@@ -10,7 +10,7 @@ Specwright reads software documentation (Markdown / Confluence-style pages, Plan
 
 ```bash
 make setup        # uv sync + git hooks
-make test         # unit + integration (no network)
+make test         # unit + integration (sockets are blocked by tests/conftest.py)
 make lint         # ruff + mypy
 make eval-smoke   # deterministic smoke eval, writes evals/results/<run>/summary.json
 uv run specwright doctor          # show provider/model/capability table (add --probe for live pings)

@@ -266,3 +266,63 @@ def test_trace_is_written_as_jsonl(tmp_path: Path) -> None:
     gw.tracker.trace_path = trace
     gw.complete_structured("generate", Answer, MSGS)
     assert len(trace.read_text().splitlines()) == 1
+
+
+def test_usd_budget_cannot_be_enforced_for_an_unpriced_paid_model(tmp_path: Path) -> None:
+    """Before: five live calls ran under max_usd=0.0001 because unknown price read as $0."""
+    cfg = config(profiles={"p": Profile(default="fake/unpriced")})
+    gw = make(FakeBackend([ok()]), tmp_path, CacheMode.OFF, cfg=cfg, budget=Budget(max_usd=0.0001))
+    with pytest.raises(BudgetExceededError, match="no price for fake/unpriced"):
+        gw.complete_structured("generate", Answer, MSGS)
+
+
+def test_usd_budget_allows_local_models_and_priced_models(tmp_path: Path) -> None:
+    cfg = config(profiles={"p": Profile(default="ollama/tiny")})
+    gw = make(FakeBackend([ok()]), tmp_path, CacheMode.OFF, cfg=cfg, budget=Budget(max_usd=1.0))
+    gw.complete_structured("generate", Answer, MSGS)  # local = free, no price needed
+    gw2 = make(FakeBackend([ok()]), tmp_path, CacheMode.OFF, budget=Budget(max_usd=1.0))
+    gw2.complete_structured("generate", Answer, MSGS)  # fake/main has a price
+
+
+def test_replay_reports_what_the_recording_cost(tmp_path: Path) -> None:
+    rec = make(FakeBackend([ok()]), tmp_path, CacheMode.RECORD)
+    rec.complete_structured("generate", Answer, MSGS, prompt_id="n/v1")
+    spent = rec.tracker.summary()["usd"]
+    assert spent > 0
+    rep = make(FakeBackend([]), tmp_path, CacheMode.REPLAY)
+    rep.complete_structured("generate", Answer, MSGS, prompt_id="n/v1")
+    s = rep.tracker.summary()
+    assert s["live_usd"] == 0.0
+    assert s["recorded_usd"] == pytest.approx(spent)  # Phase 3's "$ per feature" comes from here
+
+
+def test_ladder_step_down_is_remembered_across_calls(tmp_path: Path) -> None:
+    be = FakeBackend([UnsupportedModeError("no schema"), ok(1), ok(2)])
+    gw = make(be, tmp_path, CacheMode.OFF)
+    gw.complete_structured("generate", Answer, MSGS)
+    gw.complete_structured("generate", Answer, MSGS)
+    assert [r.mode for r in be.requests] == [
+        StructuredMode.JSON_SCHEMA,
+        StructuredMode.TOOL_CALLING,
+        StructuredMode.TOOL_CALLING,  # not re-trying the rejected json_schema mode
+    ]
+
+
+def test_invalid_flag_lands_on_this_calls_record_even_with_interleaved_records(
+    tmp_path: Path,
+) -> None:
+    bad = RawCompletion(text="nope", prompt_tokens=1, completion_tokens=1)
+    gw = make(FakeBackend([bad, ok()]), tmp_path, CacheMode.OFF)
+    gw.complete_structured("generate", Answer, MSGS)
+    assert [r.valid for r in gw.tracker.records] == [False, True]
+    assert [r.attempt for r in gw.tracker.records] == [1, 2]
+
+
+def test_token_estimate_counts_the_schema_for_native_modes(tmp_path: Path) -> None:
+    class Big(BaseModel):
+        value: int = 0
+        notes: str = "x" * 6000  # default text lives in the JSON schema
+
+    cfg = config(profiles={"p": Profile(default="ollama/tiny")})  # num_ctx 1000
+    with pytest.raises(ContextOverflowError):
+        make(FakeBackend([]), tmp_path, cfg=cfg).complete_structured("generate", Big, MSGS)

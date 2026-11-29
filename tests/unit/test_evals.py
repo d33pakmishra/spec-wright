@@ -193,3 +193,52 @@ def test_compare_flags_overlapping_cis() -> None:
     out = compare(a, b)
     assert "+0.1000" in out
     assert "no significant difference" in out
+
+
+def test_gate_fails_when_a_metric_saw_zero_items() -> None:
+    """A smoke gate that passes on no data is worse than no gate."""
+    empty = EvalResult(suite="s", metrics={"a": MetricValue(value=1.0, k=0, n=0)})
+    out = eval_run.check_thresholds([empty], {"s.a": {"min": 0.9}})
+    assert out == ["s.a: evaluated 0 items: a gate must not pass on no data"]
+
+
+def test_puml_suite_with_no_fixtures_fails_the_gate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(puml_parse, "FIXTURES", tmp_path)
+    res = puml_parse.run()
+    thresholds = {
+        "puml_parse.node_f1": {"min": 0.98},
+        "puml_parse.include_rejection_rate": {"min": 1.0},
+    }
+    assert len(eval_run.check_thresholds([res], thresholds)) == 2
+
+
+def test_loader_blocks_test_split_unless_a_reason_is_given_and_logs_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = tmp_path / "log.jsonl"
+    monkeypatch.setattr(splits, "TEST_SPLIT_LOG", log)
+    monkeypatch.setattr(
+        "evals.gold.require_test_split_permission",
+        lambda **kw: splits.require_test_split_permission(**kw, log=log),
+    )
+    rows = [
+        _req(id="D", draft=False),
+        _req(id="T", feature="payments", split="test", draft=False),
+    ]
+    (tmp_path / "requirements.yaml").write_text(yaml.safe_dump({"items": rows}), encoding="utf-8")
+    dev = load_gold("requirements.yaml", GoldRequirement, gold_dir=tmp_path)
+    assert [g.id for g in dev] == ["D"]  # the default can never return test labels
+    assert not log.exists()
+    with pytest.raises(splits.SplitError):
+        load_gold("requirements.yaml", GoldRequirement, split="test", gold_dir=tmp_path)
+    got = load_gold(
+        "requirements.yaml",
+        GoldRequirement,
+        split="test",
+        test_split_reason="final report",
+        gold_dir=tmp_path,
+    )
+    assert [g.id for g in got] == ["T"]
+    assert json.loads(log.read_text().splitlines()[0])["reason"] == "final report"

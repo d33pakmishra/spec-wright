@@ -1,0 +1,9 @@
+{
+ "completion_tokens": 8,
+ "cost_usd": 0.0001,
+ "model": "groq/llama-3.3-70b-versatile",
+ "prompt": "doctor_probe/v1",
+ "prompt_tokens": 60,
+ "task": "cheap",
+ "text": "{\"status\": \"ok\", \"echo\": 7}"
+}

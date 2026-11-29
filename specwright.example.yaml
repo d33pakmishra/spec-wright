@@ -10,7 +10,7 @@ features:
 active_profile: free            # frontier | budget | free | local (models.yaml)
 profiles_file: models.yaml
 retrieval: {k: 12, fusion: rrf, rrf_k: 60, rerank: false}   # dedup / impact fallback / audit only
-generation: {techniques: [EP, BVA, decision_table, state_transition]}
+generation: {techniques: [EP, BVA, decision_table, state_transition]}   # no max_cases cap: see docs/adr/0002
 output: {formats: [md, gherkin, json], dir: out/}
 privacy: {redact_pii: false}
 cache: {llm: true, dir: .cache/llm, mode: auto}   # CI: SPECWRIGHT_LLM_CACHE_MODE=replay

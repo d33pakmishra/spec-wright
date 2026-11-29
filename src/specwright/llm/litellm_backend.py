@@ -3,6 +3,7 @@ a cache, running tests and ``specwright doctor`` without ``--probe`` never load 
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from specwright.llm.types import (
@@ -15,6 +16,9 @@ from specwright.llm.types import (
 )
 
 _TOOL_NAME = "emit"
+_MODE_HINT = re.compile(
+    r"response_format|json_schema|json_object|tool|function|schema|structured", re.IGNORECASE
+)
 
 
 def build_litellm_kwargs(req: BackendRequest) -> dict[str, Any]:
@@ -62,7 +66,7 @@ class LiteLLMBackend:
         except (lex.RateLimitError, lex.Timeout, lex.ServiceUnavailableError) as exc:
             raise TransientBackendError(str(exc)) from exc
         except (lex.UnsupportedParamsError, lex.BadRequestError) as exc:
-            if request.mode is not StructuredMode.PROMPT_ONLY:
+            if request.mode is not StructuredMode.PROMPT_ONLY and _MODE_HINT.search(str(exc)):
                 raise UnsupportedModeError(str(exc)) from exc
             raise BackendError(str(exc)) from exc
         except lex.APIConnectionError as exc:

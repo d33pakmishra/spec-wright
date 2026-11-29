@@ -26,6 +26,7 @@ class CallRecord:
     attempt: int = 1  # >1 means a schema-repair retry
     valid: bool = True  # did this completion validate against the schema?
     fallback: bool = False
+    recorded_usd: float = 0.0  # what a cached call cost when it was recorded
 
 
 @dataclass
@@ -98,6 +99,7 @@ class CostTracker:
             "cached_calls": len(self.records) - len(live),
             "usd": round(sum(r.cost_usd for r in self.records), 6),
             "live_usd": round(self.live_usd, 6),
+            "recorded_usd": round(sum(r.recorded_usd for r in self.records if r.cached), 6),
             "tokens": sum(r.prompt_tokens + r.completion_tokens for r in self.records),
             "retry_rate": (
                 round(sum(r.attempt > 1 for r in self.records) / len(self.records), 4)

@@ -36,7 +36,9 @@ def check_thresholds(
             failures.append(f"{key}: metric missing")
             continue
         mv = found.metrics[metric]
-        if not mv.deterministic:
+        if mv.n == 0:
+            failures.append(f"{key}: evaluated 0 items: a gate must not pass on no data")
+        elif not mv.deterministic:
             failures.append(f"{key}: non-deterministic metrics may not gate CI")
         elif "min" in rule and mv.value < rule["min"]:
             failures.append(f"{key}: {mv.value:.4f} < min {rule['min']}")
@@ -45,12 +47,12 @@ def check_thresholds(
     return failures
 
 
-def run_suites(group: str, run_id: str, out_dir: Path) -> list[EvalResult]:
+def run_suites(group: str, run_id: str, out_dir: Path, split: str = "dev") -> list[EvalResult]:
     results: list[EvalResult] = []
     out_dir.mkdir(parents=True, exist_ok=True)
     for name in SUITE_GROUPS[group]:
         mod = importlib.import_module(f"evals.suites.{name}")
-        res: EvalResult = mod.run({})
+        res: EvalResult = mod.run({"split": split})
         results.append(res)
         with (out_dir / f"{res.suite}.jsonl").open("w", encoding="utf-8") as fh:
             for item in res.per_item:
@@ -101,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     out_dir = RESULTS / run_id
-    results = run_suites(args.suite, run_id, out_dir)
+    results = run_suites(args.suite, run_id, out_dir, args.split)
     thresholds = (yaml.safe_load((ROOT / "thresholds.yaml").read_text()) or {}).get(args.suite, {})
     failures = check_thresholds(results, thresholds)
     summary = summarize(results, run_id, args.suite, failures)

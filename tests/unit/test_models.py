@@ -67,6 +67,15 @@ def test_parameter_carries_inclusive_step_unit_source_origin() -> None:
     assert m.Parameter(name="x", type="string").origin == "llm"
 
 
+def test_parameter_supports_an_exclusive_bound() -> None:
+    p = m.Parameter(
+        name="qty", type="integer", minimum=1, maximum=10, inclusive=m.InclusiveBounds(high=False)
+    )
+    assert p.inclusive.low is True
+    assert p.inclusive.high is False  # "fewer than 10"
+    assert m.Parameter.model_validate_json(p.model_dump_json()).inclusive.high is False
+
+
 def test_diagram_graph_rejects_dangling_edges_and_duplicate_nodes() -> None:
     nodes = [m.DiagramNode(id="a", label="A"), m.DiagramNode(id="b", label="B")]
     ok = m.DiagramGraph(
@@ -141,7 +150,8 @@ def test_change_shape_matches_action() -> None:
 
 def test_run_request_defaults_match_plan() -> None:
     r = m.RunRequest(workflow="generate", scope=m.Scope(features=["returns"]))
-    assert r.options.max_cases == 60
+    assert r.options.max_cases is None  # no silent cap (PLAN §0A.4, ADR 0002)
+    assert r.options.prioritization == "p1_first_then_two_value_bva"
     assert r.options.require_approval is True
     assert r.options.formats == ["md", "json"]
 

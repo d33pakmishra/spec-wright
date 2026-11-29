@@ -10,7 +10,7 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from evals.splits import Split, split_of
+from evals.splits import Split, require_test_split_permission, split_of
 
 GOLD_DIR = Path(__file__).resolve().parents[1] / "bench" / "gold"
 
@@ -86,9 +86,38 @@ FILES: dict[str, type[GoldItem]] = {
 }
 
 
-def load_gold[G: GoldItem](
-    name: str, model: type[G], *, include_draft: bool = False, gold_dir: Path = GOLD_DIR
-) -> list[G]:
+def _read[G: GoldItem](name: str, model: type[G], gold_dir: Path) -> list[G]:
     data: dict[str, Any] = yaml.safe_load((gold_dir / name).read_text(encoding="utf-8")) or {}
-    items = [model.model_validate(x) for x in data.get("items") or []]
+    return [model.model_validate(x) for x in data.get("items") or []]
+
+
+def load_gold[G: GoldItem](
+    name: str,
+    model: type[G],
+    *,
+    split: Literal["dev", "test"] = "dev",
+    test_split_reason: str | None = None,
+    include_draft: bool = False,
+    gold_dir: Path = GOLD_DIR,
+) -> list[G]:
+    """Load gold labels for ONE split. Drafts are excluded unless asked for.
+
+    The held-out split can only be read with an explicit reason, and every such read is logged
+    (PLAN §0A.1). This lives in the loader, not the CLI, so no suite can bypass it."""
+    if split == "test":
+        require_test_split_permission(
+            allowed=test_split_reason is not None,
+            reason=test_split_reason,
+            suite=f"gold:{name}",
+            run_id="gold-load",
+        )
+    items = [i for i in _read(name, model, gold_dir) if i.split == split]
     return items if include_draft else [i for i in items if not i.draft]
+
+
+def validate_gold(name: str, model: type[GoldItem], gold_dir: Path = GOLD_DIR) -> tuple[int, int]:
+    """Structural check of a whole file (both splits). Returns ``(final, draft)`` counts only:
+    it exposes no labels, so it is not a use of the held-out split."""
+    items = _read(name, model, gold_dir)
+    draft = sum(i.draft for i in items)
+    return len(items) - draft, draft

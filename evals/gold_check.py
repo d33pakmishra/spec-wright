@@ -4,20 +4,19 @@ from __future__ import annotations
 
 import sys
 
-from evals.gold import FILES, load_gold
+from evals.gold import FILES, validate_gold
 
 
 def main() -> int:
     ok = True
     for name, model in FILES.items():
         try:
-            everything = load_gold(name, model, include_draft=True)
+            final, draft = validate_gold(name, model)
         except Exception as exc:
             print(f"FAIL {name}: {exc}")
             ok = False
             continue
-        final = [i for i in everything if not i.draft]
-        print(f"ok   {name}: {len(final)} final, {len(everything) - len(final)} draft")
+        print(f"ok   {name}: {final} final, {draft} draft")
     return 0 if ok else 1
 
 

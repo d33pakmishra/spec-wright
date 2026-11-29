@@ -45,3 +45,23 @@ def test_stub_parser_extracts_states_and_labelled_edges() -> None:
 def test_stub_parser_refuses_includes() -> None:
     with pytest.raises(PumlSecurityError):
         parse_state_diagram("!include /etc/passwd\n[*] --> A\n")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'title %load_json("/etc/passwd")',
+        "A --> B : %getenv('HOME')",
+        "!$x = %file_exists('/etc/passwd')",
+        "sprite $s <img:/etc/passwd>",
+        "<img:https://example.com/x.png>",
+        "\ufeff!include /etc/passwd",  # BOM in front of a directive
+        "!\u200binclude /etc/passwd",  # zero-width space inside it
+        "\u00a0\u00a0!include /etc/passwd",  # NBSP indentation
+        "!INCLUDE_MANY a.puml",
+        "!includedef x",
+    ],
+)
+def test_file_reading_builtins_and_hidden_directives_are_rejected(line: str) -> None:
+    with pytest.raises(PumlSecurityError):
+        assert_safe(f"@startuml\n{line}\n@enduml")
